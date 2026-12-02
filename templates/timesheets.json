@@ -1,0 +1,377 @@
+{
+  "key": "timesheets",
+  "name": "Timesheets",
+  "icon": "calendar",
+  "glyph": "timer",
+  "color": "#4A5B68",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "Log hours by client and project; see this week's hours by person and what's billable.",
+  "uses": [
+    "organisations"
+  ],
+  "tables": [
+    {
+      "key": "time_entries",
+      "fields": [
+        {
+          "key": "person",
+          "type": "person"
+        },
+        {
+          "key": "worked_on",
+          "type": "date",
+          "required": true,
+          "label": "Date"
+        },
+        {
+          "key": "client",
+          "type": "link",
+          "target": "organisations"
+        },
+        {
+          "key": "project",
+          "type": "text"
+        },
+        {
+          "key": "task",
+          "type": "text",
+          "required": true,
+          "label": "What you did"
+        },
+        {
+          "key": "hours",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 24
+        },
+        {
+          "key": "billable",
+          "type": "yesno"
+        },
+        {
+          "key": "rate",
+          "type": "money",
+          "min": 0,
+          "label": "Rate an hour"
+        },
+        {
+          "key": "value",
+          "type": "money",
+          "formula": "=hours * rate"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "entries",
+    "navigation": {
+      "items": [
+        {
+          "screen": "entries",
+          "label": "Time",
+          "icon": "clock"
+        },
+        {
+          "screen": "mine",
+          "label": "Mine",
+          "icon": "person"
+        },
+        {
+          "screen": "week",
+          "label": "This week",
+          "icon": "chart"
+        },
+        {
+          "screen": "clients",
+          "label": "By client",
+          "icon": "money"
+        }
+      ]
+    },
+    "screens": {
+      "mine": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "time_entries",
+            "where": "=person == me.id",
+            "sort": "-worked_on",
+            "name": "entry",
+            "title": "=row.task",
+            "overline": "=row.client",
+            "supporting": "=row.project",
+            "groupBy": "=formatDate(row.worked_on, \"d MMM yyyy\")",
+            "chip": {
+              "value": "=hours_words(row.hours)",
+              "tone": "=row.billable ? \"green\" : \"neutral\""
+            },
+            "open": "entry",
+            "add": false,
+            "empty": "Nothing logged by you yet."
+          }
+        ]
+      },
+      "week": {
+        "data": {
+          "byPerson": {
+            "from": "time_entries",
+            "where": "=worked_on >= startOfWeek(today())",
+            "groupBy": "person",
+            "sum": "hours",
+            "grandTotal": true
+          },
+          "byWeek": {
+            "from": "time_entries",
+            "where": "=worked_on >= addDays(today(), -84)",
+            "groupBy": "worked_on",
+            "by": "week",
+            "sum": "hours"
+          }
+        },
+        "content": [
+          {
+            "type": "totals",
+            "label": "Hours this week, by person",
+            "rows": "=data.byPerson"
+          },
+          {
+            "type": "chart",
+            "kind": "line",
+            "label": "Hours each week",
+            "rows": "=data.byWeek",
+            "measure": "total"
+          }
+        ]
+      },
+      "clients": {
+        "data": {
+          "byClient": {
+            "from": "time_entries",
+            "where": "=billable == true && worked_on >= startOfMonth(today())",
+            "groupBy": "client",
+            "sum": "value",
+            "grandTotal": true
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "value": "Billable work this month, by client.",
+            "size": "body"
+          },
+          {
+            "type": "chart",
+            "kind": "bar",
+            "label": "Billable this month",
+            "rows": "=data.byClient",
+            "measure": "total"
+          },
+          {
+            "type": "totals",
+            "label": "By client",
+            "rows": "=data.byClient"
+          }
+        ]
+      },
+      "entries": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "time_entries",
+            "sort": "-worked_on",
+            "name": "entry",
+            "title": "=row.task",
+            "overline": "=row.client",
+            "supporting": "=row.person",
+            "groupBy": "=formatDate(row.worked_on, \"d MMM yyyy\")",
+            "chip": {
+              "value": "=hours_words(row.hours)",
+              "tone": "=row.billable ? \"green\" : \"neutral\""
+            },
+            "open": "entry",
+            "preset": {
+              "person": "=me.id",
+              "worked_on": "=today()",
+              "billable": true
+            },
+            "fields": [
+              {
+                "field": "worked_on",
+                "label": "Day"
+              },
+              "client",
+              "project",
+              "task",
+              "hours",
+              "billable",
+              "rate"
+            ],
+            "search": "Find a task",
+            "empty": "Nobody has logged time yet: log today's with the button."
+          }
+        ]
+      },
+      "entry": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "entries",
+        "content": [
+          {
+            "type": "record",
+            "from": "time_entries",
+            "name": "entry",
+            "title": "=row.task",
+            "subtitle": "=row.client",
+            "focus": {
+              "value": "=hours_words(row.hours)",
+              "label": "=formatDate(row.worked_on, \"d MMM yyyy\")",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=row.billable ? \"Billable\" : \"Not billable\"",
+                "tone": "=row.billable ? \"success\" : \"neutral\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "project",
+                "label": "Project",
+                "icon": "notes"
+              },
+              {
+                "field": "person",
+                "label": "Who",
+                "icon": "person"
+              },
+              {
+                "field": "value",
+                "label": "Worth",
+                "icon": "money"
+              }
+            ],
+            "edit": [
+              {
+                "field": "worked_on",
+                "label": "Day"
+              },
+              "client",
+              "project",
+              "task",
+              "hours",
+              "billable",
+              "rate"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with Timesheets. Answer how many hours people logged, on which clients and projects, and what's billable from the app's own entries (person, worked_on, client, project, task, hours, billable, rate, value), never from memory. Money is in cents.",
+    "suggestions": {
+      "entries": [
+        "How many hours did I log this week?",
+        "What's billable to clients this month?"
+      ]
+    },
+    "formulas": {
+      "money": {
+        "params": [
+          "cents"
+        ],
+        "formula": "=formatMoney(double(cents))"
+      },
+      "hours_words": {
+        "params": [
+          "hours"
+        ],
+        "formula": "=string(hours) + (hours == 1.0 ? \" hour\" : \" hours\")"
+      }
+    },
+    "tests": [
+      {
+        "name": "Logging time dates it today and shows its hours",
+        "today": "2026-06-08",
+        "steps": [
+          {
+            "press": "Add an entry"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "task": "Design review",
+              "hours": 2
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "time_entries",
+                  "action": "create",
+                  "values": {
+                    "worked_on": "2026-06-08",
+                    "task": "Design review"
+                  }
+                }
+              ],
+              "shows": [
+                "8 Jun 2026",
+                "Design review",
+                "2 hours"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "organisations": [
+      {
+        "name": "Northwind Traders",
+        "kind": "Company"
+      }
+    ],
+    "time_entries": [
+      {
+        "worked_on": "2026-11-23",
+        "client": {
+          "sample": "organisations",
+          "name": "Northwind Traders"
+        },
+        "project": "Spring catalogue",
+        "task": "Layout of pages 1 to 12",
+        "hours": 5.5,
+        "billable": true,
+        "rate": 7500
+      },
+      {
+        "worked_on": "2026-11-24",
+        "client": {
+          "sample": "organisations",
+          "name": "Northwind Traders"
+        },
+        "project": "Spring catalogue",
+        "task": "Photo retouching",
+        "hours": 3,
+        "billable": true,
+        "rate": 7500
+      },
+      {
+        "worked_on": "2026-11-24",
+        "project": "Admin",
+        "task": "Invoices and email",
+        "hours": 1,
+        "billable": false
+      }
+    ]
+  }
+}

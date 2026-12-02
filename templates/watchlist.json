@@ -1,0 +1,444 @@
+{
+  "key": "watchlist",
+  "name": "Films and shows",
+  "icon": "star",
+  "glyph": "movie",
+  "color": "#B3261E",
+  "audiences": [
+    "family",
+    "personal"
+  ],
+  "description": "Films and series to watch, where to watch them, who suggested them and what you thought.",
+  "tables": [
+    {
+      "key": "watchlist",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "choices": [
+            "Film",
+            "Series",
+            "Documentary"
+          ]
+        },
+        {
+          "key": "where_to_watch",
+          "type": "text",
+          "label": "Where to watch"
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "Want to watch",
+            "Watching",
+            "Watched",
+            "Gave up"
+          ]
+        },
+        {
+          "key": "rating",
+          "type": "number",
+          "min": 1,
+          "max": 5
+        },
+        {
+          "key": "suggested_by",
+          "type": "text"
+        },
+        {
+          "key": "year",
+          "type": "number",
+          "min": 1880,
+          "max": 2100
+        },
+        {
+          "key": "tags",
+          "type": "tags"
+        },
+        {
+          "key": "notes",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "board",
+    "navigation": {
+      "items": [
+        {
+          "screen": "board",
+          "label": "To watch",
+          "icon": "star"
+        },
+        {
+          "screen": "titles",
+          "label": "All",
+          "icon": "notes"
+        }
+      ]
+    },
+    "screens": {
+      "board": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "watchlist",
+            "where": "=status == \"Watching\"",
+            "sort": "title",
+            "name": "title",
+            "title": "=row.title",
+            "overline": "=row.kind",
+            "supporting": "=line(row.where_to_watch, row.suggested_by)",
+            "image": "=row.title",
+            "colour": "=kind_colour(row.kind)",
+            "chip": {
+              "value": "Watching",
+              "tone": "primary"
+            },
+            "open": "title",
+            "add": false,
+            "search": "Find a title",
+            "empty": "Nothing on the go: start something from Want to watch below."
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "watchlist",
+            "where": "=status == \"\" || status == \"Want to watch\"",
+            "sort": "title",
+            "label": "Want to watch",
+            "icon": "star",
+            "name": "title",
+            "title": "=row.title",
+            "overline": "=row.kind",
+            "supporting": "=line(row.where_to_watch, row.suggested_by)",
+            "image": "=row.title",
+            "colour": "=kind_colour(row.kind)",
+            "open": "title",
+            "preset": {
+              "status": "Want to watch"
+            },
+            "fields": [
+              "title",
+              "kind",
+              {
+                "field": "where_to_watch",
+                "label": "Where to watch"
+              },
+              {
+                "field": "suggested_by",
+                "label": "Suggested by"
+              },
+              "year",
+              "tags",
+              "notes"
+            ],
+            "empty": "Nothing waiting: add what people suggest."
+          }
+        ]
+      },
+      "titles": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "watchlist",
+            "sort": "title",
+            "name": "title",
+            "title": "=row.title",
+            "overline": "=row.kind",
+            "supporting": "=line(row.where_to_watch, row.suggested_by)",
+            "image": "=row.title",
+            "colour": "=kind_colour(row.kind)",
+            "chip": {
+              "value": "=row.status == \"Watched\" && row.rating > 0.0 ? string(int(row.rating)) + \" of 5\" : (row.status == \"\" ? \"Want to watch\" : row.status)",
+              "tone": "=status_tone(row.status)"
+            },
+            "open": "title",
+            "add": false,
+            "search": "Find a title",
+            "empty": "Nothing here yet."
+          }
+        ]
+      },
+      "title": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "board",
+        "content": [
+          {
+            "type": "record",
+            "from": "watchlist",
+            "name": "title",
+            "title": "=row.title",
+            "subtitle": "=row.kind",
+            "focus": {
+              "value": "=row.status == \"\" ? \"Want to watch\" : row.status",
+              "label": "=row.rating > 0.0 ? \"Rated \" + string(int(row.rating)) + \" of 5\" : \"On the list\"",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=row.kind",
+                "tone": "=kind_colour(row.kind)",
+                "showIf": "=row.kind != \"\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "where_to_watch",
+                "label": "Where to watch",
+                "icon": "open"
+              },
+              {
+                "field": "suggested_by",
+                "label": "Suggested by",
+                "icon": "person"
+              },
+              {
+                "field": "year",
+                "label": "Year",
+                "icon": "calendar"
+              },
+              {
+                "field": "tags",
+                "label": "Tags"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Start watching",
+                "icon": "open",
+                "showIf": "=row.status == \"\" || row.status == \"Want to watch\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Watching"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Enjoy it!"
+                  }
+                ]
+              },
+              {
+                "label": "Watched",
+                "icon": "done",
+                "showIf": "=row.status == \"\" || row.status == \"Want to watch\" || row.status == \"Watching\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Watched"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Watched: give it a rating if you like."
+                  }
+                ]
+              },
+              {
+                "label": "Gave up",
+                "icon": "close",
+                "showIf": "=row.status == \"Watching\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Gave up"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Gave up."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "title",
+              "kind",
+              {
+                "field": "where_to_watch",
+                "label": "Where to watch"
+              },
+              {
+                "field": "suggested_by",
+                "label": "Suggested by"
+              },
+              "year",
+              "tags",
+              "notes",
+              "status",
+              "rating"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with Films and shows. Answer what to watch next, what's being watched and what was liked from the app's own list (title, kind, where_to_watch, status, rating, suggested_by), never from memory.",
+    "suggestions": {
+      "board": [
+        "What should we watch tonight?",
+        "What did Maya suggest?"
+      ]
+    },
+    "formulas": {
+      "kind_colour": {
+        "params": [
+          "kind"
+        ],
+        "formula": "=kind == \"Film\" ? \"red\" : kind == \"Series\" ? \"blue\" : kind == \"Documentary\" ? \"green\" : \"grey\""
+      },
+      "watch_group": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"Watching\" ? \"Watching now\" : status == \"Watched\" ? \"Watched\" : status == \"Gave up\" ? \"Gave up\" : \"Want to watch\""
+      },
+      "status_tone": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"Watching\" ? \"primary\" : status == \"Watched\" ? \"success\" : status == \"Gave up\" ? \"neutral\" : \"purple\""
+      },
+      "line": {
+        "params": [
+          "where",
+          "by"
+        ],
+        "formula": "=where + (where != \"\" && by != \"\" ? \" · \" : \"\") + (by != \"\" ? \"from \" + by : \"\")"
+      }
+    },
+    "tests": [
+      {
+        "name": "What's being watched comes first, then what's next",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "watchlist",
+            "values": {
+              "title": "The Bear",
+              "kind": "Series",
+              "status": "Watching",
+              "where_to_watch": "Streaming"
+            }
+          },
+          {
+            "table": "watchlist",
+            "values": {
+              "title": "Spirited Away",
+              "kind": "Film",
+              "status": "Want to watch",
+              "suggested_by": "Maya"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "The Bear",
+                "Watching",
+                "Streaming",
+                "Want to watch",
+                "Spirited Away",
+                "from Maya"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Marking a film watched",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "watchlist",
+            "values": {
+              "title": "Spirited Away",
+              "kind": "Film",
+              "status": "Want to watch"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/3/onOpen",
+            "row": {
+              "title": "Spirited Away"
+            },
+            "expect": {
+              "screen": "title",
+              "shows": [
+                "Want to watch",
+                "Film"
+              ]
+            }
+          },
+          {
+            "press": "Watched",
+            "expect": {
+              "saved": [
+                {
+                  "table": "watchlist",
+                  "action": "update",
+                  "values": {
+                    "status": "Watched"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "watchlist": [
+      {
+        "title": "Spirited Away",
+        "kind": "Film",
+        "status": "Watched",
+        "rating": 5,
+        "year": 2001,
+        "suggested_by": "Maya"
+      },
+      {
+        "title": "The Bear",
+        "kind": "Series",
+        "where_to_watch": "Streaming",
+        "status": "Watching"
+      },
+      {
+        "title": "My Octopus Teacher",
+        "kind": "Documentary",
+        "status": "Want to watch",
+        "suggested_by": "Luis"
+      }
+    ]
+  }
+}

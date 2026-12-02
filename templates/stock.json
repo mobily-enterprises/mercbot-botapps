@@ -1,0 +1,356 @@
+{
+  "key": "stock",
+  "name": "Stock",
+  "icon": "check",
+  "glyph": "inventory2",
+  "color": "#0B7A5B",
+  "audiences": [
+    "business"
+  ],
+  "description": "Items, how many you have and where; each shows when it's time to reorder.",
+  "bot": "shop-stock-keeper",
+  "tables": [
+    {
+      "key": "items",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "sku",
+          "type": "text"
+        },
+        {
+          "key": "quantity",
+          "type": "number"
+        },
+        {
+          "key": "reorder_at",
+          "type": "number"
+        },
+        {
+          "key": "location",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "items",
+    "navigation": {
+      "items": [
+        {
+          "screen": "items",
+          "label": "Items",
+          "icon": "box"
+        },
+        {
+          "screen": "where",
+          "label": "By location",
+          "icon": "place"
+        }
+      ]
+    },
+    "screens": {
+      "items": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "items",
+            "sort": "name",
+            "name": "item",
+            "title": "=row.name",
+            "overline": "=row.sku",
+            "supporting": "=row.location",
+            "chip": {
+              "value": "=left_words(row.quantity, row.reorder_at)",
+              "tone": "=left_tone(row.quantity, row.reorder_at)"
+            },
+            "open": "item",
+            "fields": [
+              "name",
+              {
+                "field": "sku",
+                "label": "SKU"
+              },
+              "quantity",
+              {
+                "field": "reorder_at",
+                "label": "Reorder at",
+                "hint": "Running low at this many"
+              },
+              "location"
+            ],
+            "search": "Find an item",
+            "empty": "No items yet: add what you keep in stock."
+          },
+          {
+            "type": "supporting",
+            "label": "Running low",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "items",
+                "where": "=quantity <= reorder_at",
+                "sort": "quantity",
+                "label": "Running low",
+                "icon": "alert",
+                "name": "item",
+                "title": "=row.name",
+                "supporting": "=row.location",
+                "chip": {
+                  "value": "=left_words(row.quantity, row.reorder_at)",
+                  "tone": "=left_tone(row.quantity, row.reorder_at)"
+                },
+                "open": "item",
+                "add": false,
+                "empty": "Nothing's running low."
+              }
+            ]
+          }
+        ]
+      },
+      "where": {
+        "data": {
+          "byPlace": {
+            "from": "items",
+            "groupBy": "location",
+            "sum": "quantity"
+          }
+        },
+        "content": [
+          {
+            "type": "chart",
+            "kind": "pie",
+            "label": "Quantity by location",
+            "rows": "=data.byPlace",
+            "measure": "total"
+          }
+        ]
+      },
+      "item": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "items",
+        "content": [
+          {
+            "type": "record",
+            "from": "items",
+            "name": "item",
+            "title": "=row.name",
+            "subtitle": "=row.sku",
+            "focus": {
+              "value": "=string(int(row.quantity))",
+              "label": "In stock",
+              "tone": "=left_tone(row.quantity, row.reorder_at) == \"success\" ? \"primary\" : \"danger\""
+            },
+            "notices": [
+              {
+                "tone": "warning",
+                "text": "=\"Running low: reorder at \" + string(int(row.reorder_at)) + \".\"",
+                "showIf": "=row.reorder_at > 0.0 && row.quantity <= row.reorder_at"
+              }
+            ],
+            "fields": [
+              {
+                "field": "location",
+                "label": "Kept in",
+                "icon": "place"
+              },
+              {
+                "field": "reorder_at",
+                "label": "Reorder at",
+                "icon": "alert"
+              }
+            ],
+            "actions": [
+              {
+                "label": "One used",
+                "icon": "close",
+                "showIf": "=row.quantity > 0.0",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "quantity": "=row.quantity - 1.0"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "One fewer."
+                  }
+                ]
+              },
+              {
+                "label": "One more",
+                "icon": "add",
+                "showIf": "=true",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "quantity": "=row.quantity + 1.0"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "One more."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "name",
+              {
+                "field": "sku",
+                "label": "SKU"
+              },
+              "quantity",
+              {
+                "field": "reorder_at",
+                "label": "Reorder at",
+                "hint": "Running low at this many"
+              },
+              "location"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with Stock. Answer how much of each item is left, what's running low and where things are kept from the app's own items (name, sku, quantity, reorder_at, location), never from memory. An item is running low at or below its reorder level.",
+    "suggestions": {
+      "items": [
+        "What's running low?",
+        "How many boxes of paper are left?"
+      ]
+    },
+    "formulas": {
+      "left_words": {
+        "params": [
+          "qty",
+          "at"
+        ],
+        "formula": "=string(int(qty)) + \" left\""
+      },
+      "left_tone": {
+        "params": [
+          "qty",
+          "at"
+        ],
+        "formula": "=qty <= 0.0 ? \"danger\" : at > 0.0 && qty <= at ? \"warning\" : \"success\""
+      }
+    },
+    "tests": [
+      {
+        "name": "An item running low says so",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "items",
+            "values": {
+              "name": "Printer paper",
+              "quantity": 3,
+              "reorder_at": 5,
+              "location": "Store room"
+            }
+          },
+          {
+            "table": "items",
+            "values": {
+              "name": "Coffee beans",
+              "quantity": 12,
+              "reorder_at": 4,
+              "location": "Store room"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Printer paper",
+                "3 left",
+                "Coffee beans",
+                "12 left",
+                "Running low"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Using one takes it off the count",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "items",
+            "values": {
+              "name": "Coffee beans",
+              "quantity": 12,
+              "reorder_at": 4,
+              "location": "Store room"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Coffee beans"
+            },
+            "expect": {
+              "screen": "item",
+              "shows": [
+                "12",
+                "In stock"
+              ]
+            }
+          },
+          {
+            "press": "One used",
+            "expect": {
+              "saved": [
+                {
+                  "table": "items",
+                  "action": "update",
+                  "values": {
+                    "quantity": 11
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "items": [
+      {
+        "name": "Printer paper (box)",
+        "sku": "PP-500",
+        "quantity": 3,
+        "reorder_at": 5,
+        "location": "Store room"
+      },
+      {
+        "name": "Coffee beans (1 kg)",
+        "sku": "CB-1",
+        "quantity": 12,
+        "reorder_at": 4,
+        "location": "Kitchen"
+      }
+    ]
+  }
+}

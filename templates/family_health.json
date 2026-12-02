@@ -1,0 +1,516 @@
+{
+  "key": "family_health",
+  "name": "Family health",
+  "icon": "check",
+  "glyph": "medicalInformation",
+  "color": "#B3261E",
+  "audiences": [
+    "family",
+    "personal"
+  ],
+  "description": "Each person's appointments, vaccinations, prescriptions and results, with what's due next. Best kept private.",
+  "uses": [
+    "contacts"
+  ],
+  "tables": [
+    {
+      "key": "family_members",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "birthday",
+          "type": "date"
+        },
+        {
+          "key": "doctor",
+          "type": "link",
+          "target": "contacts"
+        },
+        {
+          "key": "health_number",
+          "type": "text",
+          "label": "Health or insurance number"
+        },
+        {
+          "key": "allergies",
+          "type": "longtext"
+        },
+        {
+          "key": "notes",
+          "type": "longtext"
+        }
+      ]
+    },
+    {
+      "key": "health_events",
+      "fields": [
+        {
+          "key": "member",
+          "type": "link",
+          "target": "family_members",
+          "required": true,
+          "label": "Who"
+        },
+        {
+          "key": "on",
+          "type": "date",
+          "required": true,
+          "label": "Date"
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "choices": [
+            "Appointment",
+            "Vaccination",
+            "Prescription",
+            "Test result",
+            "Illness",
+            "Dentist",
+            "Eyes",
+            "Other"
+          ]
+        },
+        {
+          "key": "with_whom",
+          "type": "text",
+          "label": "With"
+        },
+        {
+          "key": "next_due",
+          "type": "date"
+        },
+        {
+          "key": "notes",
+          "type": "longtext"
+        },
+        {
+          "key": "document",
+          "type": "file"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "people",
+    "navigation": {
+      "items": [
+        {
+          "screen": "people",
+          "label": "People",
+          "icon": "person"
+        },
+        {
+          "screen": "due",
+          "label": "Coming up",
+          "icon": "clock"
+        },
+        {
+          "screen": "calendar",
+          "label": "Calendar",
+          "icon": "calendar"
+        }
+      ]
+    },
+    "screens": {
+      "people": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "family_members",
+            "sort": "name",
+            "name": "person",
+            "title": "=row.name",
+            "supporting": "=age_words(row.birthday)",
+            "chip": {
+              "value": "=row.allergies != \"\" ? \"Allergies\" : \"\"",
+              "tone": "danger"
+            },
+            "open": "member",
+            "fields": [
+              "name",
+              "birthday",
+              {
+                "field": "doctor",
+                "label": "Doctor"
+              },
+              {
+                "field": "health_number",
+                "label": "Health number"
+              },
+              "allergies",
+              "notes"
+            ],
+            "empty": "No one yet: add each person in the family."
+          },
+          {
+            "type": "supporting",
+            "label": "Coming up",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "health_events",
+                "where": "=next_due >= today() && next_due <= addDays(today(), 120)",
+                "sort": "next_due",
+                "label": "Coming up",
+                "icon": "clock",
+                "name": "health event",
+                "title": "=row.kind",
+                "supporting": "=row.member",
+                "image": "=row.kind",
+                "colour": "=kind_colour(row.kind)",
+                "chip": {
+                  "value": "=due_words(row.next_due)",
+                  "tone": "=due_tone(row.next_due)"
+                },
+                "add": false,
+                "fields": [
+                  "on",
+                  "kind",
+                  {
+                    "field": "with_whom",
+                    "label": "With"
+                  },
+                  {
+                    "field": "next_due",
+                    "label": "Next due",
+                    "hint": "For a reminder"
+                  },
+                  "notes",
+                  "document"
+                ],
+                "empty": "Nothing due in the next four months."
+              }
+            ]
+          }
+        ]
+      },
+      "member": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "people",
+        "content": [
+          {
+            "type": "record",
+            "from": "family_members",
+            "name": "person",
+            "title": "=row.name",
+            "subtitle": "=age_words(row.birthday)",
+            "notices": [
+              {
+                "tone": "danger",
+                "title": "Allergies",
+                "text": "=row.allergies",
+                "showIf": "=row.allergies != \"\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "birthday",
+                "label": "Birthday",
+                "icon": "calendar"
+              },
+              {
+                "field": "doctor",
+                "label": "Doctor",
+                "icon": "person"
+              },
+              {
+                "field": "health_number",
+                "label": "Health number",
+                "icon": "tag"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              }
+            ],
+            "edit": [
+              "name",
+              "birthday",
+              {
+                "field": "doctor",
+                "label": "Doctor"
+              },
+              {
+                "field": "health_number",
+                "label": "Health number"
+              },
+              "allergies",
+              "notes"
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "health_events",
+            "where": "=member == params.id",
+            "sort": "-on",
+            "label": "Visits and treatments",
+            "icon": "notes",
+            "name": "health event",
+            "title": "=row.kind",
+            "overline": "=formatDate(row.on, \"d MMM yyyy\")",
+            "supporting": "=row.with_whom",
+            "image": "=row.kind",
+            "colour": "=kind_colour(row.kind)",
+            "chip": {
+              "value": "=row.next_due != \"\" && row.next_due >= today() ? \"Next \" + formatDate(row.next_due, \"d MMM\") : \"\"",
+              "tone": "primary"
+            },
+            "preset": {
+              "member": "=params.id",
+              "on": "=today()"
+            },
+            "fields": [
+              "on",
+              "kind",
+              {
+                "field": "with_whom",
+                "label": "With"
+              },
+              {
+                "field": "next_due",
+                "label": "Next due",
+                "hint": "For a reminder"
+              },
+              "notes",
+              "document"
+            ],
+            "empty": "Nothing noted yet: add a visit, a jab or a prescription."
+          }
+        ]
+      },
+      "due": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "health_events",
+            "where": "=next_due != \"\" && next_due >= addDays(today(), -30)",
+            "sort": "next_due",
+            "name": "health event",
+            "title": "=row.kind",
+            "supporting": "=row.member",
+            "groupBy": "=due_group(row.next_due)",
+            "image": "=row.kind",
+            "colour": "=kind_colour(row.kind)",
+            "chip": {
+              "value": "=due_words(row.next_due)",
+              "tone": "=due_tone(row.next_due)"
+            },
+            "add": false,
+            "fields": [
+              "on",
+              "kind",
+              {
+                "field": "with_whom",
+                "label": "With"
+              },
+              {
+                "field": "next_due",
+                "label": "Next due",
+                "hint": "For a reminder"
+              },
+              "notes",
+              "document"
+            ],
+            "empty": "Nothing due: give a visit a next due date for a reminder."
+          }
+        ]
+      },
+      "calendar": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "calendar",
+            "from": "health_events",
+            "date": "on",
+            "name": "health event",
+            "title": "=row.kind",
+            "supporting": "=row.member",
+            "fields": [
+              "on",
+              "kind",
+              {
+                "field": "with_whom",
+                "label": "With"
+              },
+              {
+                "field": "next_due",
+                "label": "Next due",
+                "hint": "For a reminder"
+              },
+              "notes",
+              "document"
+            ],
+            "add": false
+          }
+        ]
+      }
+    },
+    "brief": "You help with Family health. Answer who has what coming up, when each person last saw a doctor or dentist, and their allergies from the app's own family members (name, birthday, doctor, allergies) and health events (member, on, kind, with_whom, next_due), never from memory. Never give medical advice.",
+    "suggestions": {
+      "people": [
+        "What's coming up for the children?",
+        "When is Maya's next dentist visit?"
+      ]
+    },
+    "formulas": {
+      "due_group": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? \"Overdue\" : daysBetween(today(), d) <= 7 ? \"This week\" : \"Later\""
+      },
+      "due_words": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? string(daysBetween(d, today())) + (daysBetween(d, today()) == 1 ? \" day late\" : \" days late\") : daysBetween(today(), d) == 0 ? \"Today\" : daysBetween(today(), d) == 1 ? \"Tomorrow\" : \"In \" + string(daysBetween(today(), d)) + \" days\""
+      },
+      "due_tone": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"neutral\" : daysBetween(d, today()) > 0 ? \"danger\" : daysBetween(today(), d) <= 1 ? \"warning\" : daysBetween(today(), d) <= 7 ? \"primary\" : \"neutral\""
+      },
+      "kind_colour": {
+        "params": [
+          "kind"
+        ],
+        "formula": "=kind == \"Appointment\" ? \"blue\" : kind == \"Vaccination\" ? \"purple\" : kind == \"Prescription\" ? \"orange\" : kind == \"Test result\" ? \"teal\" : kind == \"Illness\" ? \"red\" : kind == \"Dentist\" ? \"green\" : kind == \"Eyes\" ? \"indigo\" : \"grey\""
+      },
+      "age_words": {
+        "params": [
+          "birthday"
+        ],
+        "formula": "=birthday == \"\" ? \"\" : yearsSince(birthday) >= 1 ? string(yearsSince(birthday)) + (yearsSince(birthday) == 1 ? \" year old\" : \" years old\") : string(daysBetween(birthday, today()) / 30) + \" months old\""
+      }
+    },
+    "tests": [
+      {
+        "name": "A person shows their age and an allergy warning",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "family_members",
+            "values": {
+              "name": "Maya",
+              "birthday": "2016-05-14",
+              "allergies": "Penicillin"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Maya",
+                "10 years old",
+                "Allergies"
+              ]
+            }
+          },
+          {
+            "press": "content/0/onOpen",
+            "row": {
+              "name": "Maya"
+            },
+            "expect": {
+              "screen": "member",
+              "shows": [
+                "Allergies",
+                "Penicillin"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A check-up due soon is coming up",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "family_members",
+            "values": {
+              "name": "Maya",
+              "birthday": "2016-05-14",
+              "allergies": "Penicillin"
+            }
+          },
+          {
+            "table": "health_events",
+            "values": {
+              "member": "Maya",
+              "on": "2025-12-10",
+              "kind": "Dentist",
+              "next_due": "2026-06-10"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "screen": "due",
+            "expect": {
+              "shows": [
+                "This week",
+                "Dentist",
+                "Maya",
+                "In 2 days"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "family_members": [
+      {
+        "name": "Maya",
+        "birthday": "2016-05-14",
+        "allergies": "Penicillin"
+      },
+      {
+        "name": "Theo",
+        "birthday": "2019-02-02"
+      }
+    ],
+    "health_events": [
+      {
+        "member": {
+          "sample": "family_members",
+          "name": "Maya"
+        },
+        "on": "2026-10-12",
+        "kind": "Dentist",
+        "with_whom": "Dr Lee",
+        "next_due": "2027-04-12",
+        "notes": "All good."
+      },
+      {
+        "member": {
+          "sample": "family_members",
+          "name": "Theo"
+        },
+        "on": "2026-09-03",
+        "kind": "Vaccination",
+        "with_whom": "School nurse",
+        "next_due": "2027-01-15",
+        "notes": "Flu spray; booster due in January."
+      }
+    ]
+  }
+}

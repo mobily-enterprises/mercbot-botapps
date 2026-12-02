@@ -1,0 +1,396 @@
+{
+  "key": "hiring",
+  "name": "Hiring pipeline",
+  "icon": "star",
+  "glyph": "personSearch",
+  "color": "#A15C00",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "Candidates for each role and how far they've got.",
+  "bot": "recruiting-coordinator",
+  "tables": [
+    {
+      "key": "candidates",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "type": "email"
+        },
+        {
+          "key": "role",
+          "type": "text"
+        },
+        {
+          "key": "stage",
+          "type": "choice",
+          "choices": [
+            "Applied",
+            "Interview",
+            "Offer",
+            "Hired",
+            "Rejected"
+          ]
+        },
+        {
+          "key": "notes",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "candidates",
+    "navigation": {
+      "items": [
+        {
+          "screen": "candidates",
+          "label": "Candidates",
+          "icon": "person"
+        },
+        {
+          "screen": "pipeline",
+          "label": "Pipeline",
+          "icon": "chart"
+        }
+      ]
+    },
+    "screens": {
+      "candidates": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "candidates",
+            "where": "=stage != \"Hired\" && stage != \"Rejected\"",
+            "sort": "stage",
+            "name": "candidate",
+            "title": "=row.name",
+            "supporting": "=row.role",
+            "groupBy": "=stage_of(row.stage)",
+            "image": "=row.name",
+            "colour": "=stage_colour(stage_of(row.stage))",
+            "chip": {
+              "value": "=stage_of(row.stage)",
+              "tone": "=stage_tone(stage_of(row.stage))"
+            },
+            "open": "candidate",
+            "preset": {
+              "stage": "Applied"
+            },
+            "fields": [
+              "name",
+              "email",
+              "role",
+              "notes"
+            ],
+            "search": "Find a candidate",
+            "empty": "Nobody in the pipeline: add each applicant."
+          },
+          {
+            "type": "supporting",
+            "label": "Decided",
+            "narrow": "hidden",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "candidates",
+                "where": "=stage == \"Hired\" || stage == \"Rejected\"",
+                "sort": "name",
+                "label": "Decided",
+                "icon": "done",
+                "name": "candidate",
+                "title": "=row.name",
+                "supporting": "=row.role",
+                "image": "=row.name",
+                "colour": "=stage_colour(row.stage)",
+                "chip": {
+                  "value": "=row.stage",
+                  "tone": "=stage_tone(row.stage)"
+                },
+                "open": "candidate",
+                "add": false,
+                "empty": "Nobody hired or turned down yet."
+              }
+            ]
+          }
+        ]
+      },
+      "pipeline": {
+        "data": {
+          "byStage": {
+            "from": "candidates",
+            "groupBy": "stage"
+          }
+        },
+        "content": [
+          {
+            "type": "chart",
+            "kind": "bar",
+            "label": "Candidates by stage",
+            "rows": "=data.byStage"
+          }
+        ]
+      },
+      "candidate": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "candidates",
+        "content": [
+          {
+            "type": "record",
+            "from": "candidates",
+            "name": "candidate",
+            "title": "=row.name",
+            "subtitle": "=row.role",
+            "focus": {
+              "value": "=stage_of(row.stage)",
+              "label": "Stage",
+              "tone": "=row.stage == \"Rejected\" ? \"neutral\" : \"primary\""
+            },
+            "fields": [
+              {
+                "field": "email",
+                "label": "Email",
+                "icon": "mail"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Interview",
+                "icon": "calendar",
+                "showIf": "=stage_of(row.stage) == \"Applied\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Interview"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "On to interview."
+                  }
+                ]
+              },
+              {
+                "label": "Make an offer",
+                "icon": "mail",
+                "showIf": "=row.stage == \"Interview\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Offer"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Offer made."
+                  }
+                ]
+              },
+              {
+                "label": "Hired",
+                "icon": "done",
+                "showIf": "=row.stage == \"Offer\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Hired"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Hired!"
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "name",
+              "email",
+              "role",
+              "notes",
+              "stage"
+            ],
+            "remove": true
+          },
+          {
+            "type": "row",
+            "content": [
+              {
+                "type": "button",
+                "label": "Turn down",
+                "icon": "close",
+                "emphasis": "subtle",
+                "confirm": "Turn this candidate down?",
+                "showIf": "=data.item.stage != \"Hired\" && data.item.stage != \"Rejected\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=data.item",
+                      "set": {
+                        "stage": "Rejected"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Turned down."
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "data": {
+          "item": {
+            "record": "candidates",
+            "id": "=params.id"
+          }
+        }
+      }
+    },
+    "brief": "You help with the Hiring pipeline. Answer who has applied for which role, who's at interview or offer, and who was hired or turned down from the app's own candidates (name, email, role, stage, notes), never from memory.",
+    "suggestions": {
+      "candidates": [
+        "Who's at interview stage?",
+        "How many applied for the designer role?"
+      ]
+    },
+    "formulas": {
+      "stage_colour": {
+        "params": [
+          "stage"
+        ],
+        "formula": "=stage == \"Applied\" ? \"grey\" : stage == \"Interview\" ? \"blue\" : stage == \"Offer\" ? \"purple\" : stage == \"Hired\" ? \"green\" : stage == \"Rejected\" ? \"red\" : \"grey\""
+      },
+      "stage_tone": {
+        "params": [
+          "stage"
+        ],
+        "formula": "=stage == \"Interview\" ? \"primary\" : stage == \"Offer\" ? \"purple\" : stage == \"Hired\" ? \"success\" : stage == \"Rejected\" ? \"danger\" : \"neutral\""
+      },
+      "stage_of": {
+        "params": [
+          "stage"
+        ],
+        "formula": "=stage == \"\" ? \"Applied\" : stage"
+      }
+    },
+    "tests": [
+      {
+        "name": "Candidates are grouped by stage",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "candidates",
+            "values": {
+              "name": "Ada",
+              "role": "Designer",
+              "stage": "Interview"
+            }
+          },
+          {
+            "table": "candidates",
+            "values": {
+              "name": "Ben",
+              "role": "Designer",
+              "stage": "Applied"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Applied",
+                "Ben",
+                "Designer",
+                "Interview",
+                "Ada"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Moving a candidate on to interview",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "candidates",
+            "values": {
+              "name": "Ben",
+              "role": "Designer",
+              "stage": "Applied"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Ben"
+            },
+            "expect": {
+              "screen": "candidate",
+              "shows": [
+                "Applied",
+                "Designer"
+              ]
+            }
+          },
+          {
+            "press": "Interview",
+            "expect": {
+              "saved": [
+                {
+                  "table": "candidates",
+                  "action": "update",
+                  "values": {
+                    "stage": "Interview"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "candidates": [
+      {
+        "name": "Carla Mendes",
+        "email": "carla@example.com",
+        "role": "Designer",
+        "stage": "Interview"
+      },
+      {
+        "name": "Dev Patel",
+        "email": "dev@example.com",
+        "role": "Developer",
+        "stage": "Applied"
+      }
+    ]
+  }
+}

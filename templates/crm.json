@@ -1,0 +1,754 @@
+{
+  "key": "crm",
+  "name": "CRM",
+  "icon": "person",
+  "glyph": "handshake",
+  "color": "#1E5BD8",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "Your pipeline on the home's contacts: each contact's stage, value and next step, and the deals you're working on.",
+  "bot": "customer-follow-up",
+  "uses": [
+    "contacts",
+    "organisations",
+    "crm_contacts",
+    "deals"
+  ],
+  "tables": [],
+  "definition": {
+    "suggestions": {
+      "pipeline": [
+        "Who should I follow up with this week?",
+        "What's the pipeline worth?"
+      ],
+      "deals": [
+        "Which deals close this month?"
+      ]
+    },
+    "home": "pipeline",
+    "navigation": {
+      "items": [
+        {
+          "screen": "pipeline",
+          "label": "Pipeline",
+          "icon": "chart"
+        },
+        {
+          "screen": "deals",
+          "label": "Deals",
+          "icon": "money"
+        },
+        {
+          "screen": "contacts",
+          "label": "Contacts",
+          "icon": "person"
+        }
+      ]
+    },
+    "screens": {
+      "pipeline": {
+        "data": {
+          "byStage": {
+            "from": "crm_contacts",
+            "groupBy": "stage",
+            "sum": "value"
+          }
+        },
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "crm_contacts",
+            "where": "=stage != \"Lost\"",
+            "name": "lead",
+            "title": "=row.contact",
+            "image": "=row.contact",
+            "colour": "=lead_colour(row.stage)",
+            "open": "lead",
+            "sort": "stage",
+            "groupBy": "=row.stage == \"\" ? \"Lead\" : row.stage",
+            "supporting": "=row.next_step != \"\" ? row.next_step : row.source",
+            "chip": {
+              "value": "=money(row.value)",
+              "tone": "=lead_tone(row.stage)"
+            },
+            "preset": {
+              "stage": "Lead"
+            },
+            "fields": [
+              "contact",
+              "stage",
+              "source",
+              "value",
+              {
+                "field": "next_step",
+                "label": "Next step"
+              },
+              {
+                "field": "next_step_date",
+                "label": "By"
+              }
+            ],
+            "empty": "Nobody in the pipeline: add a lead with the button."
+          },
+          {
+            "type": "supporting",
+            "label": "Follow up",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "crm_contacts",
+                "where": "=stage != \"Lost\" && stage != \"Customer\" && next_step_date != \"\" && next_step_date <= addDays(today(), 7)",
+                "name": "lead",
+                "title": "=row.contact",
+                "image": "=row.contact",
+                "colour": "=lead_colour(row.stage)",
+                "open": "lead",
+                "sort": "next_step_date",
+                "label": "Follow up",
+                "icon": "clock",
+                "supporting": "=row.next_step",
+                "chip": {
+                  "value": "=due_words(row.next_step_date)",
+                  "tone": "=due_tone(row.next_step_date)"
+                },
+                "add": false,
+                "empty": "No follow-ups due this week."
+              },
+              {
+                "type": "chart",
+                "kind": "bar",
+                "label": "Worth, by stage",
+                "rows": "=data.byStage",
+                "measure": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "deals": {
+        "data": {
+          "byStage": {
+            "from": "deals",
+            "groupBy": "stage",
+            "sum": "amount"
+          }
+        },
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "deals",
+            "where": "=stage != \"Lost\"",
+            "name": "deal",
+            "title": "=row.title",
+            "overline": "=row.organisation",
+            "image": "=row.title",
+            "colour": "=deal_colour(row.stage)",
+            "chip": {
+              "value": "=money(row.amount)",
+              "tone": "=deal_tone(row.stage)"
+            },
+            "open": "deal",
+            "sort": "closes",
+            "supporting": "=row.closes != \"\" ? \"Closes \" + formatDate(row.closes, \"d MMM\") : \"\"",
+            "groupBy": "=row.stage == \"\" ? \"New\" : row.stage",
+            "preset": {
+              "stage": "New"
+            },
+            "fields": [
+              "title",
+              "contact",
+              "organisation",
+              "amount",
+              "closes",
+              "owner"
+            ],
+            "search": "Find a deal",
+            "empty": "No deals yet."
+          },
+          {
+            "type": "supporting",
+            "label": "By stage",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "totals",
+                "label": "Worth, by stage",
+                "rows": "=data.byStage"
+              }
+            ]
+          }
+        ]
+      },
+      "contacts": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "contacts",
+            "sort": "name",
+            "name": "contact",
+            "title": "=row.name",
+            "overline": "=row.organisation",
+            "supporting": "=row.role",
+            "image": "=row.photo",
+            "open": "contact",
+            "fields": [
+              "name",
+              "organisation",
+              "role",
+              "email",
+              "phone",
+              "notes"
+            ],
+            "search": "Find a contact",
+            "empty": "No contacts yet."
+          }
+        ]
+      },
+      "contact": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "contacts",
+        "content": [
+          {
+            "type": "record",
+            "from": "contacts",
+            "name": "contact",
+            "title": "=row.name",
+            "subtitle": "=row.role",
+            "image": "=row.photo",
+            "fields": [
+              {
+                "field": "organisation",
+                "label": "Organisation",
+                "icon": "shop"
+              },
+              {
+                "field": "email",
+                "label": "Email",
+                "icon": "mail"
+              },
+              {
+                "field": "phone",
+                "label": "Phone",
+                "icon": "phone"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              }
+            ],
+            "edit": [
+              "name",
+              "organisation",
+              "role",
+              "email",
+              "phone",
+              "notes"
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "crm_contacts",
+            "where": "=contact == params.id",
+            "name": "lead",
+            "title": "=row.contact",
+            "image": "=row.contact",
+            "colour": "=lead_colour(row.stage)",
+            "open": "lead",
+            "sort": "stage",
+            "label": "In the pipeline",
+            "icon": "chart",
+            "supporting": "=row.next_step",
+            "chip": {
+              "value": "=row.stage",
+              "tone": "=lead_tone(row.stage)"
+            },
+            "preset": {
+              "contact": "=params.id",
+              "stage": "Lead"
+            },
+            "fields": [
+              "stage",
+              "source",
+              "value",
+              {
+                "field": "next_step",
+                "label": "Next step"
+              },
+              {
+                "field": "next_step_date",
+                "label": "By"
+              }
+            ],
+            "empty": "Not in the pipeline yet: add them with the button."
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "deals",
+            "where": "=contact == params.id",
+            "name": "deal",
+            "title": "=row.title",
+            "overline": "=row.organisation",
+            "image": "=row.title",
+            "colour": "=deal_colour(row.stage)",
+            "chip": {
+              "value": "=money(row.amount)",
+              "tone": "=deal_tone(row.stage)"
+            },
+            "open": "deal",
+            "sort": "-amount",
+            "label": "Deals",
+            "icon": "money",
+            "supporting": "=row.stage",
+            "add": "quick",
+            "preset": {
+              "contact": "=params.id",
+              "stage": "New"
+            },
+            "fields": [
+              "title",
+              "organisation",
+              "amount",
+              "closes",
+              "owner"
+            ],
+            "empty": "No deals with them yet."
+          }
+        ]
+      },
+      "lead": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "pipeline",
+        "content": [
+          {
+            "type": "record",
+            "from": "crm_contacts",
+            "name": "lead",
+            "title": "=row.contact",
+            "subtitle": "=row.source",
+            "focus": {
+              "value": "=money(row.value)",
+              "label": "=row.stage == \"\" ? \"Lead\" : row.stage",
+              "tone": "=row.stage == \"Lost\" ? \"neutral\" : \"primary\""
+            },
+            "notices": [
+              {
+                "tone": "warning",
+                "title": "=row.next_step",
+                "text": "=due_words(row.next_step_date)",
+                "showIf": "=row.next_step != \"\" && row.stage != \"Lost\" && row.stage != \"Customer\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "contact",
+                "label": "Contact",
+                "icon": "person"
+              },
+              {
+                "field": "source",
+                "label": "Came from",
+                "icon": "open"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Qualified",
+                "icon": "done",
+                "showIf": "=row.stage == \"\" || row.stage == \"Lead\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Qualified"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Qualified."
+                  }
+                ]
+              },
+              {
+                "label": "Customer",
+                "icon": "star",
+                "showIf": "=row.stage == \"Qualified\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Customer"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "A customer!"
+                  }
+                ]
+              },
+              {
+                "label": "Lost",
+                "icon": "close",
+                "showIf": "=row.stage != \"Lost\" && row.stage != \"Customer\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Lost"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Marked lost."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "contact",
+              "stage",
+              "source",
+              "value",
+              {
+                "field": "next_step",
+                "label": "Next step"
+              },
+              {
+                "field": "next_step_date",
+                "label": "By"
+              }
+            ],
+            "remove": true
+          }
+        ]
+      },
+      "deal": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "deals",
+        "content": [
+          {
+            "type": "record",
+            "from": "deals",
+            "name": "deal",
+            "title": "=row.title",
+            "subtitle": "=row.organisation",
+            "focus": {
+              "value": "=money(row.amount)",
+              "label": "=row.closes != \"\" ? \"Closes \" + formatDate(row.closes, \"d MMM yyyy\") : \"Amount\"",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=row.stage == \"\" ? \"New\" : row.stage",
+                "tone": "=deal_tone(row.stage)"
+              }
+            ],
+            "fields": [
+              {
+                "field": "contact",
+                "label": "Contact",
+                "icon": "person"
+              },
+              {
+                "field": "owner",
+                "label": "Owner",
+                "icon": "person"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Proposal sent",
+                "icon": "mail",
+                "showIf": "=row.stage == \"\" || row.stage == \"New\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Proposal"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Proposal sent."
+                  }
+                ]
+              },
+              {
+                "label": "Won",
+                "icon": "star",
+                "showIf": "=row.stage == \"Proposal\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Won"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Won!"
+                  }
+                ]
+              },
+              {
+                "label": "Lost",
+                "icon": "close",
+                "showIf": "=row.stage == \"New\" || row.stage == \"Proposal\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "stage": "Lost"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Lost."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "title",
+              "contact",
+              "organisation",
+              "amount",
+              "closes",
+              "owner",
+              "stage"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with the CRM. Answer who's in the pipeline at which stage, what each is worth, what the next step is and how deals stand from the home's contacts and the app's pipeline (crm_contacts: contact, stage, source, value, next_step, next_step_date) and deals (title, contact, organisation, amount, stage, closes, owner), never from memory. Money is in cents.",
+    "formulas": {
+      "money": {
+        "params": [
+          "cents"
+        ],
+        "formula": "=formatMoney(double(cents))"
+      },
+      "due_group": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? \"Overdue\" : daysBetween(today(), d) <= 7 ? \"This week\" : \"Later\""
+      },
+      "due_words": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? string(daysBetween(d, today())) + (daysBetween(d, today()) == 1 ? \" day late\" : \" days late\") : daysBetween(today(), d) == 0 ? \"Today\" : daysBetween(today(), d) == 1 ? \"Tomorrow\" : \"In \" + string(daysBetween(today(), d)) + \" days\""
+      },
+      "due_tone": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"neutral\" : daysBetween(d, today()) > 0 ? \"danger\" : daysBetween(today(), d) <= 1 ? \"warning\" : daysBetween(today(), d) <= 7 ? \"primary\" : \"neutral\""
+      },
+      "lead_colour": {
+        "params": [
+          "stage"
+        ],
+        "formula": "=stage == \"Lead\" ? \"grey\" : stage == \"Qualified\" ? \"blue\" : stage == \"Customer\" ? \"green\" : stage == \"Lost\" ? \"red\" : \"grey\""
+      },
+      "deal_colour": {
+        "params": [
+          "stage"
+        ],
+        "formula": "=stage == \"New\" ? \"grey\" : stage == \"Proposal\" ? \"blue\" : stage == \"Won\" ? \"green\" : stage == \"Lost\" ? \"red\" : \"grey\""
+      },
+      "lead_tone": {
+        "params": [
+          "stage"
+        ],
+        "formula": "=stage == \"Qualified\" ? \"primary\" : stage == \"Customer\" ? \"success\" : stage == \"Lost\" ? \"danger\" : \"neutral\""
+      },
+      "deal_tone": {
+        "params": [
+          "stage"
+        ],
+        "formula": "=stage == \"Proposal\" ? \"primary\" : stage == \"Won\" ? \"success\" : stage == \"Lost\" ? \"danger\" : \"neutral\""
+      }
+    },
+    "tests": [
+      {
+        "name": "The pipeline groups leads by stage, with their worth and next step",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ana Ruiz",
+              "role": "Owner"
+            }
+          },
+          {
+            "table": "crm_contacts",
+            "values": {
+              "contact": "Ana Ruiz",
+              "stage": "Qualified",
+              "value": 480000,
+              "next_step": "Send the proposal",
+              "next_step_date": "2026-06-10"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Qualified",
+                "Ana Ruiz",
+                "Send the proposal",
+                "4,800.00",
+                "Follow up",
+                "In 2 days"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A deal is won from its page",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ana Ruiz",
+              "role": "Owner"
+            }
+          },
+          {
+            "table": "deals",
+            "values": {
+              "title": "Website refresh",
+              "contact": "Ana Ruiz",
+              "amount": 480000,
+              "stage": "Proposal"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "screen": "deals",
+            "press": "content/1/onOpen",
+            "row": {
+              "title": "Website refresh"
+            },
+            "expect": {
+              "screen": "deal",
+              "shows": [
+                "4,800.00",
+                "Proposal"
+              ]
+            }
+          },
+          {
+            "press": "Won",
+            "expect": {
+              "saved": [
+                {
+                  "table": "deals",
+                  "action": "update",
+                  "values": {
+                    "stage": "Won"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "contacts": [
+      {
+        "name": "Ana Ruiz",
+        "email": "ana@example.com",
+        "role": "Owner"
+      },
+      {
+        "name": "Ben Okafor",
+        "email": "ben@example.com",
+        "role": "Buyer"
+      }
+    ],
+    "deals": [
+      {
+        "title": "Website refresh",
+        "contact": {
+          "sample": "contacts",
+          "name": "Ana Ruiz"
+        },
+        "amount": 480000,
+        "stage": "Proposal",
+        "closes": "2026-12-15"
+      },
+      {
+        "title": "Support plan",
+        "contact": {
+          "sample": "contacts",
+          "name": "Ben Okafor"
+        },
+        "amount": 120000,
+        "stage": "Won"
+      }
+    ],
+    "crm_contacts": [
+      {
+        "contact": {
+          "sample": "contacts",
+          "name": "Ana Ruiz"
+        },
+        "stage": "Qualified",
+        "source": "Website",
+        "value": 480000,
+        "next_step": "Follow up on the proposal",
+        "next_step_date": "2026-12-08"
+      },
+      {
+        "contact": {
+          "sample": "contacts",
+          "name": "Ben Okafor"
+        },
+        "stage": "Customer",
+        "source": "Referral",
+        "value": 120000,
+        "next_step": "Check in on the support plan",
+        "next_step_date": "2027-01-15"
+      }
+    ]
+  }
+}

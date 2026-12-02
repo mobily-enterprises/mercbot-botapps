@@ -1,0 +1,681 @@
+{
+  "key": "orders",
+  "name": "Customer orders",
+  "icon": "check",
+  "glyph": "shoppingBag",
+  "color": "#8E2C8E",
+  "audiences": [
+    "business"
+  ],
+  "description": "Orders from your customers, line by line from your product list, moved from New to Delivered.",
+  "uses": [
+    "contacts"
+  ],
+  "tables": [
+    {
+      "key": "products",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "sku",
+          "type": "text",
+          "unique": true,
+          "label": "SKU"
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "min": 0
+        },
+        {
+          "key": "unit",
+          "type": "text"
+        },
+        {
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "key": "active",
+          "type": "yesno",
+          "label": "On sale"
+        },
+        {
+          "key": "photo",
+          "type": "image"
+        }
+      ]
+    },
+    {
+      "key": "orders",
+      "fields": [
+        {
+          "key": "number",
+          "type": "text",
+          "required": true,
+          "unique": true,
+          "label": "Order number"
+        },
+        {
+          "key": "customer",
+          "type": "link",
+          "target": "contacts"
+        },
+        {
+          "key": "ordered_on",
+          "type": "date",
+          "required": true
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "New",
+            "Paid",
+            "Packed",
+            "Shipped",
+            "Delivered",
+            "Cancelled"
+          ]
+        },
+        {
+          "key": "ship_to",
+          "type": "longtext"
+        },
+        {
+          "key": "notes",
+          "type": "longtext"
+        },
+        {
+          "key": "total",
+          "type": "money",
+          "label": "Total",
+          "rollup": {
+            "from": "order_lines",
+            "link": "order",
+            "measure": "sum",
+            "field": "amount"
+          }
+        }
+      ]
+    },
+    {
+      "key": "order_lines",
+      "fields": [
+        {
+          "key": "order",
+          "type": "link",
+          "target": "orders",
+          "required": true
+        },
+        {
+          "key": "product",
+          "type": "link",
+          "target": "products",
+          "required": true
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "required": true,
+          "min": 1
+        },
+        {
+          "key": "unit_price",
+          "type": "money",
+          "required": true,
+          "min": 0
+        },
+        {
+          "key": "amount",
+          "type": "money"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "orders",
+    "navigation": {
+      "items": [
+        {
+          "screen": "orders",
+          "label": "Orders",
+          "icon": "box"
+        },
+        {
+          "screen": "summary",
+          "label": "Summary",
+          "icon": "chart"
+        },
+        {
+          "screen": "products",
+          "label": "Products",
+          "icon": "tag",
+          "settings": true
+        }
+      ]
+    },
+    "screens": {
+      "orders": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "orders",
+            "sort": "-ordered_on",
+            "name": "order",
+            "title": "=row.customer",
+            "overline": "=\"Order \" + row.number",
+            "supporting": "=money(row.total) + \" · \" + formatDate(row.ordered_on, \"d MMM\")",
+            "image": "=row.customer",
+            "colour": "=status_colour(order_status(row.status))",
+            "chip": {
+              "value": "=order_status(row.status)",
+              "tone": "=status_tone(order_status(row.status))"
+            },
+            "open": "order",
+            "preset": {
+              "status": "New",
+              "ordered_on": "=today()"
+            },
+            "fields": [
+              "number",
+              "customer",
+              {
+                "field": "ordered_on",
+                "label": "Ordered on"
+              },
+              {
+                "field": "ship_to",
+                "label": "Ship to"
+              },
+              "notes"
+            ],
+            "search": "Find an order",
+            "empty": "No orders yet."
+          },
+          {
+            "type": "supporting",
+            "label": "To pack",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "orders",
+                "where": "=status == \"Paid\"",
+                "sort": "ordered_on",
+                "label": "To pack",
+                "icon": "box",
+                "name": "order",
+                "title": "=row.customer",
+                "overline": "=\"Order \" + row.number",
+                "supporting": "=money(row.total)",
+                "image": "=row.customer",
+                "colour": "blue",
+                "open": "order",
+                "add": false,
+                "empty": "Nothing to pack: every paid order is on its way."
+              }
+            ]
+          }
+        ]
+      },
+      "order": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "orders",
+        "data": {
+          "item": {
+            "record": "orders",
+            "id": "=params.id"
+          }
+        },
+        "content": [
+          {
+            "type": "record",
+            "from": "orders",
+            "name": "order",
+            "title": "=\"Order \" + row.number",
+            "subtitle": "=row.customer",
+            "focus": {
+              "value": "=money(row.total)",
+              "label": "=formatDate(row.ordered_on, \"d MMM yyyy\")",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=order_status(row.status)",
+                "tone": "=status_tone(order_status(row.status))"
+              }
+            ],
+            "fields": [
+              {
+                "field": "ship_to",
+                "label": "Ship to",
+                "icon": "place"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Paid",
+                "icon": "money",
+                "showIf": "=order_status(row.status) == \"New\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Paid"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Paid."
+                  }
+                ]
+              },
+              {
+                "label": "Packed",
+                "icon": "check",
+                "showIf": "=row.status == \"Paid\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Packed"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Packed."
+                  }
+                ]
+              },
+              {
+                "label": "Shipped",
+                "icon": "open",
+                "showIf": "=row.status == \"Packed\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Shipped"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Shipped."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "number",
+              "customer",
+              {
+                "field": "ordered_on",
+                "label": "Ordered on"
+              },
+              {
+                "field": "ship_to",
+                "label": "Ship to"
+              },
+              "notes",
+              "status"
+            ],
+            "remove": true
+          },
+          {
+            "type": "lines",
+            "label": "Items",
+            "record": "=data.item",
+            "table": "order_lines",
+            "link": "order",
+            "columns": [
+              {
+                "label": "Product",
+                "value": "=row.product"
+              },
+              {
+                "label": "Qty",
+                "value": "=row.quantity"
+              },
+              {
+                "label": "Unit price",
+                "value": "=row.unit_price"
+              },
+              {
+                "label": "Amount",
+                "value": "=row.amount"
+              }
+            ],
+            "fields": [
+              "product",
+              "quantity",
+              "unit_price"
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "data": {
+          "byMonth": {
+            "from": "orders",
+            "where": "=status != \"Cancelled\"",
+            "groupBy": "ordered_on",
+            "by": "month"
+          },
+          "byProduct": {
+            "from": "order_lines",
+            "groupBy": "product",
+            "sum": "quantity"
+          }
+        },
+        "content": [
+          {
+            "type": "grid",
+            "columns": 2,
+            "content": [
+              {
+                "type": "chart",
+                "kind": "bar",
+                "label": "Orders each month",
+                "rows": "=data.byMonth"
+              },
+              {
+                "type": "chart",
+                "kind": "pie",
+                "label": "Units sold by product",
+                "rows": "=data.byProduct",
+                "measure": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "products": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "products",
+            "sort": "name",
+            "name": "product",
+            "title": "=row.name",
+            "overline": "=row.category",
+            "supporting": "=money(row.price) + (row.unit != \"\" ? \" \" + row.unit : \"\")",
+            "image": "=row.photo",
+            "chip": {
+              "value": "=row.active ? \"\" : \"Not on sale\"",
+              "tone": "neutral"
+            },
+            "fields": [
+              "name",
+              {
+                "field": "sku",
+                "label": "SKU"
+              },
+              "price",
+              "unit",
+              "category",
+              {
+                "field": "active",
+                "label": "On sale"
+              },
+              "photo"
+            ],
+            "preset": {
+              "active": true
+            },
+            "search": "Find a product",
+            "empty": "No products yet: add what you sell."
+          }
+        ]
+      }
+    },
+    "brief": "You help with Customer orders. Answer what's to pack and ship, what each customer ordered and what sells from the app's own orders (number, customer, ordered_on, status, total), their lines and products, never from memory. Money is in cents.",
+    "suggestions": {
+      "orders": [
+        "What needs packing today?",
+        "What sold most this month?"
+      ]
+    },
+    "formulas": {
+      "money": {
+        "params": [
+          "cents"
+        ],
+        "formula": "=formatMoney(double(cents))"
+      },
+      "status_colour": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"New\" ? \"grey\" : status == \"Paid\" ? \"blue\" : status == \"Packed\" ? \"purple\" : status == \"Shipped\" ? \"teal\" : status == \"Delivered\" ? \"green\" : status == \"Cancelled\" ? \"red\" : \"grey\""
+      },
+      "status_tone": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"New\" ? \"grey\" : status == \"Paid\" ? \"blue\" : status == \"Packed\" ? \"purple\" : status == \"Shipped\" ? \"teal\" : status == \"Delivered\" ? \"success\" : status == \"Cancelled\" ? \"danger\" : \"neutral\""
+      },
+      "order_status": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"New\" : status"
+      }
+    },
+    "tests": [
+      {
+        "name": "An order shows its customer, total and status",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Jonas Weber"
+            }
+          },
+          {
+            "table": "orders",
+            "values": {
+              "number": "1001",
+              "customer": "Jonas Weber",
+              "ordered_on": "2026-06-05",
+              "status": "Paid"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Order 1001",
+                "Jonas Weber",
+                "Paid",
+                "To pack"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A paid order is packed",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Jonas Weber"
+            }
+          },
+          {
+            "table": "orders",
+            "values": {
+              "number": "1001",
+              "customer": "Jonas Weber",
+              "ordered_on": "2026-06-05",
+              "status": "Paid"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "number": "1001"
+            },
+            "expect": {
+              "screen": "order",
+              "shows": [
+                "Order 1001",
+                "Paid"
+              ]
+            }
+          },
+          {
+            "press": "Packed",
+            "expect": {
+              "saved": [
+                {
+                  "table": "orders",
+                  "action": "update",
+                  "values": {
+                    "status": "Packed"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "contacts": [
+      {
+        "name": "Jonas Weber",
+        "email": "jonas@example.com"
+      }
+    ],
+    "products": [
+      {
+        "name": "Linen tea towel",
+        "sku": "TT-01",
+        "price": 1200,
+        "unit": "each",
+        "category": "Kitchen",
+        "active": true
+      },
+      {
+        "name": "Beeswax candle",
+        "sku": "CA-03",
+        "price": 1650,
+        "unit": "each",
+        "category": "Home",
+        "active": true
+      }
+    ],
+    "orders": [
+      {
+        "number": "1001",
+        "customer": {
+          "sample": "contacts",
+          "name": "Jonas Weber"
+        },
+        "ordered_on": "2026-11-25",
+        "status": "Paid",
+        "ship_to": "Kastanienallee 5, Berlin"
+      }
+    ],
+    "order_lines": [
+      {
+        "order": {
+          "sample": "orders",
+          "number": "1001"
+        },
+        "product": {
+          "sample": "products",
+          "name": "Linen tea towel"
+        },
+        "quantity": 2,
+        "unit_price": 1200,
+        "amount": 2400
+      },
+      {
+        "order": {
+          "sample": "orders",
+          "number": "1001"
+        },
+        "product": {
+          "sample": "products",
+          "name": "Beeswax candle"
+        },
+        "quantity": 1,
+        "unit_price": 1650,
+        "amount": 1650
+      }
+    ]
+  },
+  "scripts": [
+    {
+      "key": "order_lines_amount",
+      "kind": "rule",
+      "summary": "Keeps each line's amount as its quantity times its price",
+      "settings": {
+        "table": "order_lines",
+        "on": [
+          "create",
+          "update"
+        ]
+      },
+      "code": "function main(input) {\n  const line = input.record || {};\n  return { set: { amount: Math.round(Number(line.quantity || 0) * Number(line.unit_price || 0)) } };\n}",
+      "tests": [
+        {
+          "name": "two at 15.00",
+          "input": {
+            "action": "create",
+            "record": {
+              "quantity": 2,
+              "unit_price": 1500
+            }
+          },
+          "expect": {
+            "set": {
+              "amount": 3000
+            }
+          }
+        },
+        {
+          "name": "no price yet",
+          "input": {
+            "action": "create",
+            "record": {
+              "quantity": 3
+            }
+          },
+          "expect": {
+            "set": {
+              "amount": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

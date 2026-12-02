@@ -1,0 +1,558 @@
+{
+  "key": "school",
+  "name": "School and activities",
+  "icon": "calendar",
+  "glyph": "backpack",
+  "color": "#E37400",
+  "audiences": [
+    "family"
+  ],
+  "description": "Homework, trips, forms to sign, payments and clubs for each child: what's due when, ticked off as it's done, on a calendar too.",
+  "bot": "school-admin-helper",
+  "tables": [
+    {
+      "key": "school_items",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "child",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "choices": [
+            "Homework",
+            "Event",
+            "Trip",
+            "Form to sign",
+            "Payment",
+            "Club",
+            "Exam",
+            "Holiday"
+          ]
+        },
+        {
+          "key": "due",
+          "type": "date",
+          "required": true
+        },
+        {
+          "key": "done",
+          "type": "yesno"
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "min": 0,
+          "label": "Amount to pay"
+        },
+        {
+          "key": "notes",
+          "type": "longtext"
+        },
+        {
+          "key": "attachment",
+          "type": "file",
+          "label": "Letter or form"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "todo",
+    "navigation": {
+      "items": [
+        {
+          "screen": "todo",
+          "label": "To do",
+          "icon": "check"
+        },
+        {
+          "screen": "calendar",
+          "label": "Calendar",
+          "icon": "calendar"
+        },
+        {
+          "screen": "done",
+          "label": "Done",
+          "icon": "box"
+        }
+      ]
+    },
+    "screens": {
+      "todo": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "school_items",
+            "where": "=done != true",
+            "sort": "due",
+            "name": "item",
+            "title": "=row.title",
+            "supporting": "=item_line(row.child, row.kind, row.amount)",
+            "groupBy": "=due_group(row.due)",
+            "chip": {
+              "value": "=due_words(row.due)",
+              "tone": "=due_tone(row.due)"
+            },
+            "tick": {
+              "checked": "=row.done == true",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "done": true
+                    }
+                  }
+                },
+                {
+                  "notify": "=\"Done: \" + row.title"
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "done": false
+                    }
+                  }
+                }
+              ]
+            },
+            "open": "item",
+            "fields": [
+              "title",
+              "child",
+              "kind",
+              {
+                "field": "due",
+                "label": "Due"
+              },
+              {
+                "field": "amount",
+                "label": "To pay",
+                "hint": "For a trip or a payment"
+              },
+              "notes",
+              "attachment"
+            ],
+            "search": "Find something",
+            "empty": "Nothing to do: add homework, trips, forms and payments as they come home."
+          }
+        ]
+      },
+      "calendar": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "calendar",
+            "from": "school_items",
+            "where": "=due != \"\"",
+            "date": "due",
+            "name": "item",
+            "title": "=row.child == \"\" ? row.title : row.child + \": \" + row.title",
+            "open": "item",
+            "fields": [
+              "title",
+              "child",
+              "kind",
+              {
+                "field": "due",
+                "label": "Due"
+              },
+              {
+                "field": "amount",
+                "label": "To pay",
+                "hint": "For a trip or a payment"
+              },
+              "notes",
+              "attachment"
+            ]
+          }
+        ]
+      },
+      "done": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "school_items",
+            "where": "=done == true",
+            "sort": "-due",
+            "name": "item",
+            "title": "=row.title",
+            "supporting": "=item_line(row.child, row.kind, row.amount)",
+            "tick": {
+              "checked": "=row.done == true",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "done": true
+                    }
+                  }
+                },
+                {
+                  "notify": "=\"Done: \" + row.title"
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "done": false
+                    }
+                  }
+                }
+              ]
+            },
+            "open": "item",
+            "add": false,
+            "search": "Find something done",
+            "empty": "What you tick off shows here."
+          }
+        ]
+      },
+      "item": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "todo",
+        "content": [
+          {
+            "type": "record",
+            "from": "school_items",
+            "name": "item",
+            "title": "=row.title",
+            "subtitle": "=row.child",
+            "focus": {
+              "value": "=row.done == true ? \"Done\" : due_words(row.due)",
+              "label": "=row.done == true ? \"Ticked off\" : \"Due\"",
+              "tone": "=row.done == true ? \"primary\" : due_tone(row.due) == \"danger\" ? \"danger\" : \"primary\""
+            },
+            "chips": [
+              {
+                "value": "=row.kind",
+                "tone": "=kind_colour(row.kind)",
+                "showIf": "=row.kind != \"\""
+              },
+              {
+                "value": "Done",
+                "tone": "success",
+                "showIf": "=row.done == true"
+              }
+            ],
+            "notices": [
+              {
+                "tone": "warning",
+                "text": "=\"Still to pay: \" + formatMoney(double(row.amount)) + \".\"",
+                "showIf": "=row.done != true && row.amount > 0"
+              },
+              {
+                "tone": "warning",
+                "text": "This form still needs signing.",
+                "showIf": "=row.done != true && row.kind == \"Form to sign\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "due",
+                "label": "Due",
+                "icon": "calendar"
+              },
+              {
+                "field": "amount",
+                "label": "To pay",
+                "icon": "money"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              },
+              {
+                "field": "attachment",
+                "label": "Attached",
+                "icon": "document"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Done",
+                "icon": "done",
+                "showIf": "=row.done != true",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "done": true
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Ticked off."
+                  }
+                ]
+              },
+              {
+                "label": "Not done",
+                "icon": "back",
+                "showIf": "=row.done == true",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "done": false
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Back on the list."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "title",
+              "child",
+              "kind",
+              {
+                "field": "due",
+                "label": "Due"
+              },
+              {
+                "field": "amount",
+                "label": "To pay",
+                "hint": "For a trip or a payment"
+              },
+              "notes",
+              "attachment"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with School and activities. Answer what's due, what's late and what each child has coming up from the app's own items (title, child, kind, due, done, amount, notes), never from memory. An item is late when its due date has passed and it isn't done; ticking it off marks it done. Money is in cents.",
+    "suggestions": {
+      "todo": [
+        "What's due this week?",
+        "What does Maya have coming up?",
+        "What do we still need to pay?"
+      ]
+    },
+    "formulas": {
+      "due_group": {
+        "params": [
+          "due"
+        ],
+        "formula": "=due == \"\" ? \"No date\" : daysBetween(due, today()) > 0 ? \"Overdue\" : daysBetween(today(), due) <= 7 ? \"This week\" : \"Later\""
+      },
+      "due_words": {
+        "params": [
+          "due"
+        ],
+        "formula": "=due == \"\" ? \"No date\" : daysBetween(due, today()) > 0 ? string(daysBetween(due, today())) + (daysBetween(due, today()) == 1 ? \" day late\" : \" days late\") : daysBetween(today(), due) == 0 ? \"Today\" : daysBetween(today(), due) == 1 ? \"Tomorrow\" : \"In \" + string(daysBetween(today(), due)) + \" days\""
+      },
+      "due_tone": {
+        "params": [
+          "due"
+        ],
+        "formula": "=due == \"\" ? \"neutral\" : daysBetween(due, today()) > 0 ? \"danger\" : daysBetween(today(), due) <= 1 ? \"warning\" : daysBetween(today(), due) <= 7 ? \"primary\" : \"neutral\""
+      },
+      "kind_colour": {
+        "params": [
+          "kind"
+        ],
+        "formula": "=kind == \"Homework\" ? \"blue\" : kind == \"Event\" ? \"purple\" : kind == \"Trip\" ? \"teal\" : kind == \"Form to sign\" ? \"orange\" : kind == \"Payment\" ? \"green\" : kind == \"Club\" ? \"pink\" : kind == \"Exam\" ? \"red\" : kind == \"Holiday\" ? \"amber\" : \"grey\""
+      },
+      "item_line": {
+        "params": [
+          "child",
+          "kind",
+          "amount"
+        ],
+        "formula": "=child + (child != \"\" && kind != \"\" ? \" · \" : \"\") + kind + (amount > 0 ? \" · \" + formatMoney(double(amount)) : \"\")"
+      }
+    },
+    "tests": [
+      {
+        "name": "Late homework says how late, and a trip tomorrow says so",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "school_items",
+            "values": {
+              "title": "Maths sheet",
+              "child": "Theo",
+              "kind": "Homework",
+              "due": "2026-06-06",
+              "done": false
+            }
+          },
+          {
+            "table": "school_items",
+            "values": {
+              "title": "Science museum trip",
+              "child": "Maya",
+              "kind": "Trip",
+              "due": "2026-06-09",
+              "done": false,
+              "amount": 1200
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Overdue",
+                "2 days late",
+                "Maths sheet",
+                "Theo · Homework",
+                "This week",
+                "Tomorrow",
+                "Science museum trip",
+                "Maya · Trip · 12.00"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Ticking something off moves it to Done",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "school_items",
+            "values": {
+              "title": "Spelling test",
+              "child": "Theo",
+              "kind": "Exam",
+              "due": "2026-06-10",
+              "done": false
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/leading/checkbox/do",
+            "row": {
+              "title": "Spelling test"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "school_items",
+                  "action": "update",
+                  "values": {
+                    "done": true
+                  }
+                }
+              ],
+              "hides": [
+                "Spelling test"
+              ]
+            }
+          },
+          {
+            "screen": "done",
+            "expect": {
+              "shows": [
+                "Spelling test"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A trip's page says what's still to pay",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "school_items",
+            "values": {
+              "title": "Science museum trip",
+              "child": "Maya",
+              "kind": "Trip",
+              "due": "2026-06-12",
+              "done": false,
+              "amount": 1200
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "title": "Science museum trip"
+            },
+            "expect": {
+              "screen": "item",
+              "shows": [
+                "In 4 days",
+                "Trip",
+                "Still to pay: 12.00."
+              ]
+            }
+          },
+          {
+            "press": "Done",
+            "expect": {
+              "saved": [
+                {
+                  "table": "school_items",
+                  "action": "update",
+                  "values": {
+                    "done": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "school_items": [
+      {
+        "title": "Science museum trip",
+        "child": "Maya",
+        "kind": "Trip",
+        "due": "2026-12-04",
+        "amount": 1200,
+        "done": false,
+        "notes": "Packed lunch, no fizzy drinks."
+      },
+      {
+        "title": "Spelling test",
+        "child": "Theo",
+        "kind": "Exam",
+        "due": "2026-11-30",
+        "done": false
+      },
+      {
+        "title": "Sign the swimming consent form",
+        "child": "Theo",
+        "kind": "Form to sign",
+        "due": "2026-11-28",
+        "done": false
+      }
+    ]
+  }
+}

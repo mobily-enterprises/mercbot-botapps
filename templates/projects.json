@@ -1,0 +1,596 @@
+{
+  "key": "projects",
+  "name": "Projects",
+  "icon": "chart",
+  "glyph": "viewTimeline",
+  "color": "#0A6FB8",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "Projects on a timeline, by status, each with its milestones, budget and health.",
+  "uses": [
+    "organisations",
+    "departments"
+  ],
+  "tables": [
+    {
+      "key": "projects",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "client",
+          "type": "link",
+          "target": "organisations"
+        },
+        {
+          "key": "department",
+          "type": "link",
+          "target": "departments"
+        },
+        {
+          "key": "lead",
+          "type": "person"
+        },
+        {
+          "key": "starts",
+          "type": "date",
+          "required": true
+        },
+        {
+          "key": "ends",
+          "type": "date",
+          "required": true
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "Planned",
+            "Active",
+            "On hold",
+            "Done",
+            "Cancelled"
+          ]
+        },
+        {
+          "key": "health",
+          "type": "choice",
+          "choices": [
+            "Green",
+            "Amber",
+            "Red"
+          ]
+        },
+        {
+          "key": "budget",
+          "type": "money",
+          "min": 0
+        },
+        {
+          "key": "summary",
+          "type": "longtext"
+        }
+      ]
+    },
+    {
+      "key": "project_milestones",
+      "fields": [
+        {
+          "key": "project",
+          "type": "link",
+          "target": "projects",
+          "required": true
+        },
+        {
+          "key": "milestone",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "due",
+          "type": "date",
+          "required": true
+        },
+        {
+          "key": "owner",
+          "type": "person"
+        },
+        {
+          "key": "done",
+          "type": "yesno"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "projects",
+    "navigation": {
+      "items": [
+        {
+          "screen": "projects",
+          "label": "Projects",
+          "icon": "notes"
+        },
+        {
+          "screen": "timeline",
+          "label": "Timeline",
+          "icon": "calendar"
+        },
+        {
+          "screen": "milestones",
+          "label": "Milestones",
+          "icon": "check"
+        }
+      ]
+    },
+    "screens": {
+      "projects": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "projects",
+            "where": "=status != \"Done\" && status != \"Cancelled\"",
+            "sort": "ends",
+            "name": "project",
+            "title": "=row.name",
+            "overline": "=row.client",
+            "supporting": "=pdates(row.starts, row.ends)",
+            "groupBy": "=status_of(row.status)",
+            "image": "=row.name",
+            "colour": "=health_colour(row.health)",
+            "chip": {
+              "value": "=row.health",
+              "tone": "=health_tone(row.health)"
+            },
+            "open": "project",
+            "preset": {
+              "status": "Planned",
+              "health": "Green"
+            },
+            "fields": [
+              "name",
+              "client",
+              "department",
+              "lead",
+              "starts",
+              "ends",
+              "budget",
+              "summary"
+            ],
+            "search": "Find a project",
+            "empty": "No projects on: add the next one."
+          },
+          {
+            "type": "supporting",
+            "label": "Finished",
+            "narrow": "hidden",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "projects",
+                "where": "=status == \"Done\" || status == \"Cancelled\"",
+                "sort": "-ends",
+                "label": "Finished",
+                "icon": "done",
+                "name": "project",
+                "title": "=row.name",
+                "supporting": "=status_of(row.status)",
+                "image": "=row.name",
+                "colour": "grey",
+                "open": "project",
+                "add": false,
+                "empty": "Nothing finished yet."
+              }
+            ]
+          }
+        ]
+      },
+      "timeline": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "timeline",
+            "from": "projects",
+            "where": "=ends >= addDays(today(), -30) && status != \"Cancelled\"",
+            "start": "starts",
+            "end": "ends",
+            "lane": "status",
+            "name": "project",
+            "title": "=row.name",
+            "open": "project",
+            "add": false
+          }
+        ]
+      },
+      "milestones": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "project_milestones",
+            "where": "=done != true",
+            "sort": "due",
+            "name": "milestone",
+            "title": "=row.milestone",
+            "overline": "=row.project",
+            "supporting": "=row.owner",
+            "groupBy": "=due_group(row.due)",
+            "chip": {
+              "value": "=due_words(row.due)",
+              "tone": "=due_tone(row.due)"
+            },
+            "tick": {
+              "checked": "=row.done == true",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "done": true
+                    }
+                  }
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "done": false
+                    }
+                  }
+                }
+              ]
+            },
+            "add": false,
+            "fields": [
+              "milestone",
+              "due",
+              "owner"
+            ],
+            "empty": "No milestones due."
+          }
+        ]
+      },
+      "project": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "projects",
+        "content": [
+          {
+            "type": "record",
+            "from": "projects",
+            "name": "project",
+            "title": "=row.name",
+            "subtitle": "=row.client",
+            "focus": {
+              "value": "=status_of(row.status)",
+              "label": "=pdates(row.starts, row.ends)",
+              "tone": "=row.health == \"Red\" ? \"danger\" : \"primary\""
+            },
+            "chips": [
+              {
+                "value": "=row.health",
+                "tone": "=health_tone(row.health)",
+                "showIf": "=row.health != \"\""
+              }
+            ],
+            "notices": [
+              {
+                "tone": "danger",
+                "text": "This project is red: say what's needed to get it back on track.",
+                "showIf": "=row.health == \"Red\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "lead",
+                "label": "Lead",
+                "icon": "person"
+              },
+              {
+                "field": "department",
+                "label": "Department",
+                "icon": "person"
+              },
+              {
+                "field": "budget",
+                "label": "Budget",
+                "icon": "money"
+              },
+              {
+                "field": "summary",
+                "label": "Summary"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Start",
+                "icon": "open",
+                "showIf": "=status_of(row.status) == \"Planned\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Active"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Started."
+                  }
+                ]
+              },
+              {
+                "label": "Put on hold",
+                "icon": "close",
+                "showIf": "=row.status == \"Active\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "On hold"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "On hold."
+                  }
+                ]
+              },
+              {
+                "label": "Done",
+                "icon": "done",
+                "showIf": "=row.status == \"Active\" || row.status == \"On hold\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Done"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Done!"
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "name",
+              "client",
+              "department",
+              "lead",
+              "starts",
+              "ends",
+              "budget",
+              "summary",
+              "status",
+              "health"
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "project_milestones",
+            "where": "=project == params.id",
+            "sort": "due",
+            "label": "Milestones",
+            "icon": "check",
+            "name": "milestone",
+            "title": "=row.milestone",
+            "supporting": "=row.owner",
+            "chip": {
+              "value": "=row.done ? \"\" : due_words(row.due)",
+              "tone": "=due_tone(row.due)"
+            },
+            "tick": {
+              "checked": "=row.done == true",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "done": true
+                    }
+                  }
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "done": false
+                    }
+                  }
+                }
+              ]
+            },
+            "preset": {
+              "project": "=params.id",
+              "done": false
+            },
+            "fields": [
+              "milestone",
+              "due",
+              "owner"
+            ],
+            "empty": "No milestones yet."
+          }
+        ]
+      }
+    },
+    "brief": "You help with Projects. Answer what's active, what's at risk, who leads what and which milestones are due from the app's own projects (name, client, department, lead, starts, ends, status, health, budget) and milestones (milestone, due, owner, done), never from memory. Money is in cents.",
+    "suggestions": {
+      "projects": [
+        "Which projects are red?",
+        "What milestones are due this week?"
+      ]
+    },
+    "formulas": {
+      "money": {
+        "params": [
+          "cents"
+        ],
+        "formula": "=formatMoney(double(cents))"
+      },
+      "due_group": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? \"Overdue\" : daysBetween(today(), d) <= 7 ? \"This week\" : \"Later\""
+      },
+      "due_words": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? string(daysBetween(d, today())) + (daysBetween(d, today()) == 1 ? \" day late\" : \" days late\") : daysBetween(today(), d) == 0 ? \"Today\" : daysBetween(today(), d) == 1 ? \"Tomorrow\" : \"In \" + string(daysBetween(today(), d)) + \" days\""
+      },
+      "due_tone": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"neutral\" : daysBetween(d, today()) > 0 ? \"danger\" : daysBetween(today(), d) <= 1 ? \"warning\" : daysBetween(today(), d) <= 7 ? \"primary\" : \"neutral\""
+      },
+      "health_colour": {
+        "params": [
+          "health"
+        ],
+        "formula": "=health == \"Green\" ? \"green\" : health == \"Amber\" ? \"amber\" : health == \"Red\" ? \"red\" : \"grey\""
+      },
+      "health_tone": {
+        "params": [
+          "health"
+        ],
+        "formula": "=health == \"Green\" ? \"success\" : health == \"Amber\" ? \"warning\" : health == \"Red\" ? \"danger\" : \"neutral\""
+      },
+      "status_of": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"Planned\" : status"
+      },
+      "pdates": {
+        "params": [
+          "starts",
+          "ends"
+        ],
+        "formula": "=formatDate(starts, \"d MMM\") + \" – \" + formatDate(ends, \"d MMM yyyy\")"
+      }
+    },
+    "tests": [
+      {
+        "name": "An active project shows its health, and a milestone due soon",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "projects",
+            "values": {
+              "name": "New website",
+              "starts": "2026-05-01",
+              "ends": "2026-07-31",
+              "status": "Active",
+              "health": "Amber"
+            }
+          },
+          {
+            "table": "project_milestones",
+            "values": {
+              "project": "New website",
+              "milestone": "Design signed off",
+              "due": "2026-06-10",
+              "done": false
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Active",
+                "New website",
+                "1 May – 31 Jul 2026",
+                "Amber"
+              ]
+            }
+          },
+          {
+            "screen": "milestones",
+            "expect": {
+              "shows": [
+                "This week",
+                "Design signed off",
+                "In 2 days"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "projects": [
+      {
+        "name": "Website relaunch",
+        "starts": "2026-11-02",
+        "ends": "2027-01-29",
+        "status": "Active",
+        "health": "Amber",
+        "budget": 2500000,
+        "summary": "New design, new shop, same address."
+      },
+      {
+        "name": "Warehouse move",
+        "starts": "2027-02-01",
+        "ends": "2027-03-15",
+        "status": "Planned",
+        "health": "Green",
+        "budget": 4000000
+      }
+    ],
+    "project_milestones": [
+      {
+        "project": {
+          "sample": "projects",
+          "name": "Website relaunch"
+        },
+        "milestone": "Designs signed off",
+        "due": "2026-11-30",
+        "done": false
+      },
+      {
+        "project": {
+          "sample": "projects",
+          "name": "Website relaunch"
+        },
+        "milestone": "Shop goes live",
+        "due": "2027-01-25",
+        "done": false
+      },
+      {
+        "project": {
+          "sample": "projects",
+          "name": "Warehouse move"
+        },
+        "milestone": "New lease signed",
+        "due": "2026-12-15",
+        "done": false
+      }
+    ]
+  }
+}

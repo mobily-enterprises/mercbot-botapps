@@ -1,0 +1,349 @@
+{
+  "key": "journal",
+  "name": "Journal",
+  "icon": "edit",
+  "glyph": "editNote",
+  "color": "#8E2C8E",
+  "audiences": [
+    "personal"
+  ],
+  "description": "A private diary: a few lines a day, your mood and what you're grateful for, on a calendar. Each person's entries are their own.",
+  "tables": [
+    {
+      "key": "journal_entries",
+      "personal": true,
+      "fields": [
+        {
+          "key": "day",
+          "type": "date",
+          "required": true
+        },
+        {
+          "key": "title",
+          "type": "text"
+        },
+        {
+          "key": "mood",
+          "type": "choice",
+          "choices": [
+            "Great",
+            "Good",
+            "Okay",
+            "Low",
+            "Bad"
+          ]
+        },
+        {
+          "key": "entry",
+          "type": "longtext",
+          "required": true,
+          "label": "Today"
+        },
+        {
+          "key": "grateful_for",
+          "type": "text",
+          "label": "Grateful for"
+        },
+        {
+          "key": "tags",
+          "type": "tags"
+        },
+        {
+          "key": "photo",
+          "type": "image"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "entries",
+    "navigation": {
+      "items": [
+        {
+          "screen": "entries",
+          "label": "Entries",
+          "icon": "notes"
+        },
+        {
+          "screen": "calendar",
+          "label": "Calendar",
+          "icon": "calendar"
+        },
+        {
+          "screen": "moods",
+          "label": "Moods",
+          "icon": "chart"
+        }
+      ]
+    },
+    "screens": {
+      "entries": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "journal_entries",
+            "sort": "-day",
+            "name": "entry",
+            "title": "=entry_title(row.title, row.day)",
+            "overline": "=row.title != \"\" ? formatDate(row.day, \"d MMM yyyy\") : \"\"",
+            "supporting": "=row.grateful_for != \"\" ? \"Grateful for \" + row.grateful_for : \"\"",
+            "groupBy": "=formatDate(row.day, \"MMM yyyy\")",
+            "image": "=row.mood",
+            "colour": "=mood_colour(row.mood)",
+            "chip": {
+              "value": "=row.mood",
+              "tone": "=mood_tone(row.mood)"
+            },
+            "open": "entry",
+            "preset": {
+              "day": "=today()"
+            },
+            "fields": [
+              "day",
+              "title",
+              "mood",
+              "entry",
+              {
+                "field": "grateful_for",
+                "label": "Grateful for"
+              },
+              "tags",
+              "photo"
+            ],
+            "empty": "No entries yet: write today's with the button."
+          }
+        ]
+      },
+      "calendar": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "calendar",
+            "from": "journal_entries",
+            "date": "day",
+            "name": "entry",
+            "title": "=entry_title(row.title, row.day)",
+            "open": "entry",
+            "preset": {
+              "day": "=today()"
+            },
+            "fields": [
+              "day",
+              "title",
+              "mood",
+              "entry",
+              {
+                "field": "grateful_for",
+                "label": "Grateful for"
+              },
+              "tags",
+              "photo"
+            ]
+          }
+        ]
+      },
+      "moods": {
+        "data": {
+          "moods": {
+            "from": "journal_entries",
+            "where": "=day >= addDays(today(), -90)",
+            "groupBy": "mood"
+          }
+        },
+        "content": [
+          {
+            "type": "chart",
+            "kind": "pie",
+            "label": "Your moods, the last 90 days",
+            "rows": "=data.moods"
+          }
+        ]
+      },
+      "entry": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "entries",
+        "title": "Journal entry",
+        "content": [
+          {
+            "type": "record",
+            "from": "journal_entries",
+            "name": "entry",
+            "title": "=entry_title(row.title, row.day)",
+            "subtitle": "=row.title != \"\" ? formatDate(row.day, \"d MMM yyyy\") : \"\"",
+            "image": "=row.photo",
+            "chips": [
+              {
+                "value": "=row.mood",
+                "tone": "=mood_tone(row.mood)",
+                "showIf": "=row.mood != \"\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "entry",
+                "label": "Entry"
+              },
+              {
+                "field": "grateful_for",
+                "label": "Grateful for",
+                "icon": "star"
+              },
+              {
+                "field": "tags",
+                "label": "Tags"
+              }
+            ],
+            "edit": [
+              "day",
+              "title",
+              "mood",
+              "entry",
+              {
+                "field": "grateful_for",
+                "label": "Grateful for"
+              },
+              "tags",
+              "photo"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with the Journal. Answer what happened, how the days felt and what the person was grateful for from their own entries (day, title, mood, entry, grateful_for, tags), never from memory. Be gentle.",
+    "suggestions": {
+      "entries": [
+        "How has my mood been this month?",
+        "What was I grateful for last week?"
+      ]
+    },
+    "formulas": {
+      "mood_colour": {
+        "params": [
+          "mood"
+        ],
+        "formula": "=mood == \"Great\" ? \"green\" : mood == \"Good\" ? \"teal\" : mood == \"Okay\" ? \"blue\" : mood == \"Low\" ? \"orange\" : mood == \"Bad\" ? \"red\" : \"grey\""
+      },
+      "mood_tone": {
+        "params": [
+          "mood"
+        ],
+        "formula": "=mood == \"Great\" ? \"green\" : mood == \"Good\" ? \"teal\" : mood == \"Okay\" ? \"blue\" : mood == \"Low\" ? \"orange\" : mood == \"Bad\" ? \"red\" : \"neutral\""
+      },
+      "entry_title": {
+        "params": [
+          "title",
+          "day"
+        ],
+        "formula": "=title != \"\" ? title : formatDate(day, \"d MMM yyyy\")"
+      }
+    },
+    "tests": [
+      {
+        "name": "Entries, newest first, each with its mood",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "journal_entries",
+            "values": {
+              "day": "2026-06-05",
+              "mood": "Good",
+              "entry": "A quiet day.",
+              "title": "First swim"
+            }
+          },
+          {
+            "table": "journal_entries",
+            "values": {
+              "day": "2026-06-07",
+              "mood": "Low",
+              "entry": "A quiet day."
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Jun 2026",
+                "7 Jun 2026",
+                "Low",
+                "First swim",
+                "Good"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Writing an entry dates it today",
+        "today": "2026-06-08",
+        "steps": [
+          {
+            "press": "Add an entry"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "entry": "Sunny walk by the river.",
+              "mood": "Great"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "journal_entries",
+                  "action": "create",
+                  "values": {
+                    "day": "2026-06-08",
+                    "mood": "Great"
+                  }
+                }
+              ],
+              "shows": [
+                "8 Jun 2026",
+                "Great"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "journal_entries": [
+      {
+        "day": "2026-11-25",
+        "title": "First frost",
+        "mood": "Good",
+        "entry": "Walked to work in the cold. The park was white and quiet.",
+        "grateful_for": "Hot coffee",
+        "tags": [
+          "walks"
+        ]
+      },
+      {
+        "day": "2026-11-26",
+        "mood": "Okay",
+        "entry": "Long day of meetings. Cooked something simple and slept early."
+      }
+    ]
+  },
+  "upgrades": [
+    {
+      "id": "each-persons-own",
+      "note": "Each entry becomes only its writer's to see, and one a bot wrote becomes yours.",
+      "steps": [
+        {
+          "own": {
+            "table": "journal_entries"
+          }
+        }
+      ]
+    }
+  ]
+}

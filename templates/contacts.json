@@ -1,0 +1,958 @@
+{
+  "key": "contacts",
+  "name": "Contacts",
+  "icon": "person",
+  "glyph": "contacts",
+  "color": "#1E86FC",
+  "audiences": [
+    "corporate",
+    "business",
+    "family",
+    "personal"
+  ],
+  "description": "The home's people and organisations in one place: find anyone, see who you haven't spoken to for a while, and keep each person's to-dos and organisation together.",
+  "uses": [
+    "contacts",
+    "todos"
+  ],
+  "tables": [],
+  "definition": {
+    "home": "people",
+    "brief": "You help look after the home's address book. Answer who someone is, who works at an organisation, who hasn't been contacted for a while (last_contacted; more than 60 days is due a catch-up), whose birthday is coming up and what to-dos are about a person, from the app's own contacts, organisations and to-dos, never from memory. Offer to mark someone as contacted today, and to add a to-do about them.",
+    "suggestions": {
+      "people": [
+        "Who should I catch up with?",
+        "Whose birthday is coming up?",
+        "Who works at Harbour Bakery?"
+      ],
+      "organisations": [
+        "Which organisations do we deal with?",
+        "Who do we know at the school?"
+      ]
+    },
+    "navigation": {
+      "items": [
+        {
+          "screen": "people",
+          "label": "People",
+          "icon": "person"
+        },
+        {
+          "screen": "organisations",
+          "label": "Orgs",
+          "icon": "shop"
+        }
+      ]
+    },
+    "screens": {
+      "people": {
+        "state": {
+          "search": {
+            "type": "string",
+            "default": ""
+          },
+          "mine": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "content": [
+          {
+            "type": "input",
+            "bind": "state.search",
+            "label": "Find a person",
+            "icon": "search"
+          },
+          {
+            "type": "row",
+            "content": [
+              {
+                "type": "button",
+                "label": "Only mine",
+                "icon": "star",
+                "emphasis": "subtle",
+                "showIf": "=state.mine == \"\"",
+                "do": [
+                  {
+                    "set": {
+                      "state": "mine",
+                      "value": "yes"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "button",
+                "label": "Everyone",
+                "icon": "star",
+                "emphasis": "subtle",
+                "showIf": "=state.mine == \"yes\"",
+                "do": [
+                  {
+                    "set": {
+                      "state": "mine",
+                      "value": ""
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "contacts",
+            "where": "=(state.search == \"\" || name.lowerAscii().contains(state.search.lowerAscii()) || email.lowerAscii().contains(state.search.lowerAscii()) || state.search in tags) && (state.mine == \"\" || owner == me.id)",
+            "sort": "name",
+            "name": "contact",
+            "title": "=row.name",
+            "overline": "=row.role",
+            "supporting": "=row.organisation",
+            "open": "person",
+            "fields": [
+              "name",
+              "organisation",
+              "role",
+              "email",
+              "phone",
+              "mobile",
+              "tags",
+              "owner",
+              "notes"
+            ],
+            "empty": "No one yet: add the people you know."
+          },
+          {
+            "type": "supporting",
+            "label": "Catch up",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "contacts",
+                "where": "=last_contacted != \"\" && last_contacted <= addDays(today(), -30)",
+                "sort": "last_contacted",
+                "name": "contact",
+                "label": "Catch up with",
+                "icon": "clock",
+                "title": "=row.name",
+                "supporting": "=row.organisation",
+                "life": {
+                  "used": "=daysSince(row.last_contacted) >= 60 ? 1.0 : double(daysSince(row.last_contacted)) / 60.0",
+                  "days": "=double(60 - daysSince(row.last_contacted))",
+                  "label": "=\"Last spoke \" + string(daysSince(row.last_contacted)) + \" days ago\""
+                },
+                "open": "person",
+                "add": false,
+                "empty": "You've spoken to everyone this month: people not heard from for 30 days show here."
+              }
+            ]
+          }
+        ]
+      },
+      "person": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "people",
+        "content": [
+          {
+            "type": "record",
+            "from": "contacts",
+            "name": "contact",
+            "title": "=row.name",
+            "subtitle": "=row.role",
+            "image": "=row.photo",
+            "focus": {
+              "value": "=row.last_contacted == \"\" ? \"Not yet\" : (daysSince(row.last_contacted) == 0 ? \"Today\" : (daysSince(row.last_contacted) == 1 ? \"Yesterday\" : string(daysSince(row.last_contacted)) + \" days ago\"))",
+              "label": "Last contacted",
+              "tone": "=row.last_contacted == \"\" ? \"neutral\" : (daysSince(row.last_contacted) > 90 ? \"danger\" : \"primary\")"
+            },
+            "chips": [
+              {
+                "value": "=row.last_contacted == \"\" ? \"Never contacted\" : (daysSince(row.last_contacted) > 60 ? \"Due a catch-up\" : \"In touch\")",
+                "tone": "=row.last_contacted == \"\" ? \"neutral\" : (daysSince(row.last_contacted) > 60 ? \"warning\" : \"success\")"
+              }
+            ],
+            "notices": [
+              {
+                "showIf": "=row.birthday != \"\" && (addMonths(row.birthday, 12 * yearsSince(row.birthday)) == today() || daysBetween(today(), addMonths(row.birthday, 12 * (yearsSince(row.birthday) + 1))) <= 14)",
+                "tone": "primary",
+                "title": "Birthday",
+                "text": "=addMonths(row.birthday, 12 * yearsSince(row.birthday)) == today() ? \"Birthday today\" : \"Birthday in \" + string(daysBetween(today(), addMonths(row.birthday, 12 * (yearsSince(row.birthday) + 1)))) + \" days\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "organisation",
+                "icon": "shop"
+              },
+              {
+                "field": "email",
+                "icon": "mail"
+              },
+              {
+                "field": "phone",
+                "icon": "phone"
+              },
+              {
+                "field": "mobile",
+                "icon": "phone"
+              },
+              {
+                "field": "website",
+                "icon": "open"
+              },
+              {
+                "field": "birthday",
+                "icon": "calendar"
+              },
+              {
+                "field": "owner",
+                "label": "Looked after by",
+                "icon": "person"
+              },
+              {
+                "field": "tags",
+                "icon": "tag"
+              },
+              {
+                "field": "address",
+                "icon": "place"
+              },
+              {
+                "field": "notes",
+                "icon": "notes"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Contacted today",
+                "icon": "done",
+                "showIf": "=row.last_contacted != today()",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "last_contacted": "=today()"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "=\"Marked \" + row.name + \" as contacted today.\""
+                  }
+                ]
+              },
+              {
+                "label": "Add a to-do",
+                "icon": "add",
+                "do": [
+                  {
+                    "openDialog": "add_todo"
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "name",
+              {
+                "field": "first_name",
+                "label": "First name"
+              },
+              {
+                "field": "last_name",
+                "label": "Last name"
+              },
+              "photo",
+              "organisation",
+              "role",
+              "email",
+              "phone",
+              "mobile",
+              "website",
+              "birthday",
+              "tags",
+              "owner",
+              {
+                "field": "last_contacted",
+                "label": "Last contacted",
+                "hint": "Contacted today on their page sets it"
+              },
+              "address",
+              "notes"
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "todos",
+            "where": "=contact == params.id",
+            "sort": "due",
+            "name": "to-do",
+            "label": "To-dos about them",
+            "icon": "check",
+            "title": "=row.title",
+            "supporting": "=row.due != \"\" ? row.status + \" · due \" + formatDate(row.due, \"d MMM yyyy\") : row.status",
+            "tick": {
+              "checked": "=row.status == \"Done\"",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Done",
+                      "done_on": "=now()"
+                    }
+                  }
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "To do"
+                    }
+                  }
+                }
+              ]
+            },
+            "fields": [
+              "title",
+              "status",
+              "priority",
+              "due",
+              "assignee",
+              "notes"
+            ],
+            "remove": true,
+            "add": false,
+            "empty": "No to-dos about this person: add one from the bar."
+          },
+          {
+            "type": "dialog",
+            "key": "add_todo",
+            "title": "Add a to-do",
+            "content": [
+              {
+                "type": "form",
+                "table": "todos",
+                "fields": [
+                  "title",
+                  "due",
+                  "assignee",
+                  "priority",
+                  "notes"
+                ],
+                "buttons": [
+                  {
+                    "type": "button",
+                    "label": "Add",
+                    "icon": "add",
+                    "emphasis": "primary",
+                    "disabled": "=!form.valid",
+                    "do": [
+                      {
+                        "create": {
+                          "table": "todos",
+                          "values": "=form.values",
+                          "preset": {
+                            "contact": "=params.id",
+                            "status": "To do"
+                          }
+                        }
+                      },
+                      {
+                        "closeDialog": "add_todo"
+                      },
+                      {
+                        "notify": "Added."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "organisations": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "cards",
+            "from": "organisations",
+            "sort": "name",
+            "name": "organisation",
+            "search": "Find an organisation",
+            "title": "=row.name",
+            "overline": "=row.kind",
+            "supporting": "=row.email != \"\" ? row.email : row.website",
+            "image": "=row.logo",
+            "open": "organisation",
+            "fields": [
+              "name",
+              "kind",
+              "logo",
+              "website",
+              "email",
+              "phone",
+              "address",
+              "tags",
+              "notes"
+            ],
+            "empty": "No organisations yet: add the companies and groups you deal with."
+          }
+        ]
+      },
+      "organisation": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "organisations",
+        "content": [
+          {
+            "type": "record",
+            "from": "organisations",
+            "name": "organisation",
+            "title": "=row.name",
+            "subtitle": "=row.website",
+            "image": "=row.logo",
+            "focus": {
+              "value": "=row.kind != \"\" ? row.kind : \"Organisation\"",
+              "label": "Kind",
+              "tone": "primary"
+            },
+            "fields": [
+              {
+                "field": "email",
+                "icon": "mail"
+              },
+              {
+                "field": "phone",
+                "icon": "phone"
+              },
+              {
+                "field": "website",
+                "icon": "open"
+              },
+              {
+                "field": "address",
+                "icon": "place"
+              },
+              {
+                "field": "tags",
+                "icon": "tag"
+              },
+              {
+                "field": "notes",
+                "icon": "notes"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Add a person",
+                "icon": "add",
+                "do": [
+                  {
+                    "openDialog": "add_person"
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "name",
+              "kind",
+              "logo",
+              "website",
+              "email",
+              "phone",
+              "address",
+              "tags",
+              "notes"
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "contacts",
+            "where": "=organisation == params.id",
+            "sort": "name",
+            "name": "contact",
+            "label": "People",
+            "icon": "person",
+            "title": "=row.name",
+            "supporting": "=row.role",
+            "open": "person",
+            "add": false,
+            "empty": "No one here yet: add a person from the bar."
+          },
+          {
+            "type": "dialog",
+            "key": "add_person",
+            "title": "Add a person",
+            "content": [
+              {
+                "type": "form",
+                "table": "contacts",
+                "fields": [
+                  "name",
+                  "role",
+                  "email",
+                  "phone",
+                  "mobile"
+                ],
+                "buttons": [
+                  {
+                    "type": "button",
+                    "label": "Add",
+                    "icon": "add",
+                    "emphasis": "primary",
+                    "disabled": "=!form.valid",
+                    "do": [
+                      {
+                        "create": {
+                          "table": "contacts",
+                          "values": "=form.values",
+                          "preset": {
+                            "organisation": "=params.id"
+                          }
+                        }
+                      },
+                      {
+                        "closeDialog": "add_person"
+                      },
+                      {
+                        "notify": "Added."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tests": [
+      {
+        "name": "Adding a person",
+        "steps": [
+          {
+            "press": "Add a contact"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "name": "Dev Patel",
+              "email": "dev@example.com"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "contacts",
+                  "action": "create",
+                  "values": {
+                    "name": "Dev Patel",
+                    "email": "dev@example.com"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "expect": {
+          "shows": [
+            "Dev Patel"
+          ]
+        }
+      },
+      {
+        "name": "Searching finds a person by email, and hides the others",
+        "given": [
+          {
+            "table": "organisations",
+            "values": {
+              "name": "Harbour Bakery"
+            }
+          },
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ana Ruiz",
+              "role": "Owner",
+              "organisation": "Harbour Bakery",
+              "email": "ana@harbour.example.com"
+            }
+          },
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ben Okafor",
+              "email": "ben@school.example.com"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "state": {
+              "search": "harbour"
+            },
+            "expect": {
+              "shows": [
+                "Ana Ruiz",
+                "Owner",
+                "Harbour Bakery"
+              ],
+              "hides": [
+                "Ben Okafor"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Someone not spoken to for a while is in Catch up, and says so on their page",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ana Ruiz",
+              "role": "Owner",
+              "last_contacted": "2026-03-20",
+              "birthday": "1990-06-12"
+            }
+          },
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ben Okafor",
+              "last_contacted": "2026-06-01"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Last spoke 80 days ago"
+              ],
+              "hides": [
+                "Last spoke 7 days ago"
+              ]
+            }
+          },
+          {
+            "press": "content/2/onOpen",
+            "row": {
+              "name": "Ana Ruiz"
+            },
+            "expect": {
+              "screen": "person",
+              "shows": [
+                "80 days ago",
+                "Due a catch-up",
+                "Birthday in 4 days"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Contacted today sets the day and takes them out of Catch up",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ana Ruiz",
+              "last_contacted": "2026-03-20"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/2/onOpen",
+            "row": {
+              "name": "Ana Ruiz"
+            }
+          },
+          {
+            "press": "Contacted today",
+            "expect": {
+              "saved": [
+                {
+                  "table": "contacts",
+                  "action": "update",
+                  "values": {
+                    "last_contacted": "2026-06-08"
+                  }
+                }
+              ],
+              "notify": "Marked Ana Ruiz as contacted today.",
+              "shows": [
+                "Today",
+                "In touch"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A to-do about a person is added from their page, ticked off, and ticked back",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ana Ruiz"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/2/onOpen",
+            "row": {
+              "name": "Ana Ruiz"
+            }
+          },
+          {
+            "press": "Add a to-do"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "title": "Send the quote"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "todos",
+                  "action": "create",
+                  "values": {
+                    "title": "Send the quote",
+                    "contact": "Ana Ruiz",
+                    "status": "To do"
+                  }
+                }
+              ],
+              "shows": [
+                "Send the quote"
+              ]
+            }
+          },
+          {
+            "press": "content/7/leading/checkbox/do",
+            "row": {
+              "title": "Send the quote"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "todos",
+                  "action": "update",
+                  "values": {
+                    "status": "Done"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "press": "content/7/leading/checkbox/undo",
+            "row": {
+              "title": "Send the quote"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "todos",
+                  "action": "update",
+                  "values": {
+                    "status": "To do"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "An organisation's page lists its people and adds one",
+        "given": [
+          {
+            "table": "organisations",
+            "values": {
+              "name": "Harbour Bakery",
+              "kind": "Company"
+            }
+          },
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ana Ruiz",
+              "organisation": "Harbour Bakery",
+              "role": "Owner"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "screen": "organisations",
+            "expect": {
+              "shows": [
+                "Harbour Bakery"
+              ]
+            }
+          },
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Harbour Bakery"
+            },
+            "expect": {
+              "screen": "organisation",
+              "shows": [
+                "Ana Ruiz"
+              ]
+            }
+          },
+          {
+            "press": "Add a person"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "name": "Cy Lee"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "contacts",
+                  "action": "create",
+                  "values": {
+                    "name": "Cy Lee",
+                    "organisation": "Harbour Bakery"
+                  }
+                }
+              ],
+              "shows": [
+                "Cy Lee"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "upgrades": [],
+  "sample": {
+    "organisations": [
+      {
+        "name": "Harbour Bakery",
+        "kind": "Company",
+        "website": "https://harbourbakery.example.com",
+        "email": "orders@harbourbakery.example.com",
+        "tags": [
+          "supplier"
+        ]
+      },
+      {
+        "name": "Greenfield Primary",
+        "kind": "School",
+        "email": "office@greenfield.example.com"
+      },
+      {
+        "name": "Riverside Trust",
+        "kind": "Charity",
+        "website": "https://riverside.example.org"
+      }
+    ],
+    "contacts": [
+      {
+        "name": "Ana Ruiz",
+        "first_name": "Ana",
+        "last_name": "Ruiz",
+        "organisation": {
+          "sample": "organisations",
+          "name": "Harbour Bakery"
+        },
+        "role": "Owner",
+        "email": "ana@harbourbakery.example.com",
+        "mobile": "0400 111 222",
+        "birthday": "1988-12-04",
+        "tags": [
+          "supplier"
+        ],
+        "last_contacted": "2026-11-27"
+      },
+      {
+        "name": "Ben Okafor",
+        "first_name": "Ben",
+        "last_name": "Okafor",
+        "organisation": {
+          "sample": "organisations",
+          "name": "Greenfield Primary"
+        },
+        "role": "Teacher",
+        "email": "ben@greenfield.example.com",
+        "last_contacted": "2026-09-20",
+        "tags": [
+          "school"
+        ]
+      },
+      {
+        "name": "Chloe Martin",
+        "first_name": "Chloe",
+        "last_name": "Martin",
+        "organisation": {
+          "sample": "organisations",
+          "name": "Riverside Trust"
+        },
+        "role": "Coordinator",
+        "email": "chloe@riverside.example.org",
+        "phone": "03 5555 0101",
+        "last_contacted": "2026-10-26"
+      },
+      {
+        "name": "Dev Patel",
+        "first_name": "Dev",
+        "last_name": "Patel",
+        "role": "Neighbour",
+        "mobile": "0400 333 444",
+        "tags": [
+          "friend"
+        ]
+      }
+    ],
+    "todos": [
+      {
+        "title": "Send Ben the term dates",
+        "status": "To do",
+        "due": "2026-12-03T09:00:00.000Z",
+        "contact": {
+          "sample": "contacts",
+          "name": "Ben Okafor"
+        }
+      },
+      {
+        "title": "Reorder the bakery's boxes",
+        "status": "Doing",
+        "priority": "Normal",
+        "contact": {
+          "sample": "contacts",
+          "name": "Ana Ruiz"
+        }
+      }
+    ]
+  }
+}

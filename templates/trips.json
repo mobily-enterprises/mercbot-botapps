@@ -1,0 +1,690 @@
+{
+  "key": "trips",
+  "name": "Trip planner",
+  "icon": "calendar",
+  "glyph": "flight",
+  "color": "#0A6FB8",
+  "audiences": [
+    "family",
+    "personal"
+  ],
+  "description": "Each trip's plan day by day, its costs against the budget, and a packing list to tick off.",
+  "tables": [
+    {
+      "key": "trips",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "destination",
+          "type": "text"
+        },
+        {
+          "key": "starts",
+          "type": "date",
+          "required": true
+        },
+        {
+          "key": "ends",
+          "type": "date",
+          "required": true
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "Dreaming",
+            "Planning",
+            "Booked",
+            "Done"
+          ]
+        },
+        {
+          "key": "travellers",
+          "type": "text",
+          "label": "Who's going"
+        },
+        {
+          "key": "budget",
+          "type": "money",
+          "min": 0
+        },
+        {
+          "key": "notes",
+          "type": "longtext"
+        },
+        {
+          "key": "booked",
+          "type": "money",
+          "label": "Booked",
+          "rollup": {
+            "from": "trip_items",
+            "link": "trip",
+            "measure": "sum",
+            "field": "cost"
+          }
+        }
+      ]
+    },
+    {
+      "key": "trip_items",
+      "fields": [
+        {
+          "key": "trip",
+          "type": "link",
+          "target": "trips",
+          "required": true
+        },
+        {
+          "key": "day",
+          "type": "date"
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "choices": [
+            "Flight",
+            "Train",
+            "Car",
+            "Stay",
+            "Activity",
+            "Food",
+            "Other"
+          ]
+        },
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": "What"
+        },
+        {
+          "key": "booking_ref",
+          "type": "text",
+          "label": "Booking reference"
+        },
+        {
+          "key": "cost",
+          "type": "money",
+          "min": 0
+        },
+        {
+          "key": "link",
+          "type": "url"
+        },
+        {
+          "key": "ticket",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "key": "packing_items",
+      "fields": [
+        {
+          "key": "trip",
+          "type": "link",
+          "target": "trips",
+          "required": true
+        },
+        {
+          "key": "item",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "for_whom",
+          "type": "text",
+          "label": "For"
+        },
+        {
+          "key": "packed",
+          "type": "yesno"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "trips",
+    "screens": {
+      "trips": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "trips",
+            "where": "=ends >= today()",
+            "sort": "starts",
+            "name": "trip",
+            "title": "=row.name",
+            "overline": "=row.destination",
+            "supporting": "=trip_dates(row.starts, row.ends)",
+            "image": "=row.name",
+            "colour": "=status_colour(trip_status(row.status))",
+            "chip": {
+              "value": "=countdown(row.starts, row.ends)",
+              "tone": "=status_tone(trip_status(row.status))"
+            },
+            "open": "trip",
+            "preset": {
+              "status": "Dreaming"
+            },
+            "fields": [
+              "name",
+              "destination",
+              "starts",
+              "ends",
+              {
+                "field": "travellers",
+                "label": "Who's going"
+              },
+              "budget",
+              "notes"
+            ],
+            "search": "Find a trip",
+            "empty": "No trips planned: add the next one, even if it's only a dream."
+          },
+          {
+            "type": "supporting",
+            "label": "Past trips",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "trips",
+                "where": "=ends < today()",
+                "sort": "-starts",
+                "label": "Past trips",
+                "icon": "box",
+                "name": "trip",
+                "title": "=row.name",
+                "supporting": "=trip_dates(row.starts, row.ends)",
+                "image": "=row.name",
+                "colour": "grey",
+                "open": "trip",
+                "add": false,
+                "empty": "Trips you've been on show here."
+              }
+            ]
+          }
+        ]
+      },
+      "trip": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "trips",
+        "data": {
+          "item": {
+            "record": "trips",
+            "id": "=params.id"
+          }
+        },
+        "content": [
+          {
+            "type": "record",
+            "from": "trips",
+            "name": "trip",
+            "title": "=row.name",
+            "subtitle": "=row.destination",
+            "focus": {
+              "value": "=countdown(row.starts, row.ends)",
+              "label": "=trip_dates(row.starts, row.ends)",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=trip_status(row.status)",
+                "tone": "=status_tone(trip_status(row.status))"
+              }
+            ],
+            "notices": [
+              {
+                "tone": "danger",
+                "title": "Over budget",
+                "text": "=money(row.booked) + \" booked against a budget of \" + money(row.budget) + \".\"",
+                "showIf": "=row.budget > 0 && row.booked > row.budget"
+              }
+            ],
+            "fields": [
+              {
+                "field": "travellers",
+                "label": "Who's going",
+                "icon": "person"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Booked",
+                "icon": "done",
+                "showIf": "=trip_status(row.status) == \"Dreaming\" || row.status == \"Planning\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Booked"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Booked."
+                  }
+                ]
+              },
+              {
+                "label": "Planning it",
+                "icon": "edit",
+                "showIf": "=trip_status(row.status) == \"Dreaming\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Planning"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Planning it."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "name",
+              "destination",
+              "starts",
+              "ends",
+              {
+                "field": "travellers",
+                "label": "Who's going"
+              },
+              "budget",
+              "notes",
+              "status"
+            ],
+            "remove": true
+          },
+          {
+            "type": "progress",
+            "label": "=money(data.item.booked) + \" booked of \" + money(data.item.budget)",
+            "value": "=data.item.booked",
+            "max": "=data.item.budget",
+            "showIf": "=data.item.budget > 0"
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "trip_items",
+            "where": "=trip == params.id",
+            "sort": "day",
+            "label": "Plan",
+            "icon": "calendar",
+            "name": "plan item",
+            "title": "=row.title",
+            "overline": "=row.kind",
+            "supporting": "=formatDate(row.day, \"d MMM\") + (row.booking_ref != \"\" ? \" · \" + row.booking_ref : \"\")",
+            "image": "=row.kind",
+            "colour": "=kind_colour(row.kind)",
+            "chip": {
+              "value": "=row.cost > 0 ? money(row.cost) : \"\"",
+              "tone": "neutral"
+            },
+            "preset": {
+              "trip": "=params.id"
+            },
+            "fields": [
+              {
+                "field": "day",
+                "label": "Day"
+              },
+              "kind",
+              {
+                "field": "title",
+                "label": "What"
+              },
+              {
+                "field": "booking_ref",
+                "label": "Booking reference"
+              },
+              "cost",
+              {
+                "field": "link",
+                "label": "Link"
+              },
+              "ticket"
+            ],
+            "empty": "Nothing planned yet: add flights, stays and things to do."
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "packing_items",
+            "where": "=trip == params.id",
+            "sort": "item",
+            "label": "Packing list",
+            "icon": "box",
+            "name": "thing to pack",
+            "title": "=row.item",
+            "supporting": "=row.for_whom",
+            "tick": {
+              "checked": "=row.packed == true",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "packed": true
+                    }
+                  }
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "packed": false
+                    }
+                  }
+                }
+              ]
+            },
+            "add": "quick",
+            "preset": {
+              "trip": "=params.id",
+              "packed": false
+            },
+            "fields": [
+              {
+                "field": "item",
+                "label": "What"
+              },
+              {
+                "field": "for_whom",
+                "label": "For whom"
+              }
+            ],
+            "empty": "Nothing to pack yet: type each thing above."
+          }
+        ]
+      }
+    },
+    "brief": "You help with Trip planner. Answer what's planned, what's booked, what it costs against the budget and what's still to pack from the app's own trips (name, destination, starts, ends, status, travellers, budget, booked), their plan (trip_items: day, kind, title, booking_ref, cost) and packing list (packing_items: item, for_whom, packed), never from memory. Money is in cents.",
+    "suggestions": {
+      "trips": [
+        "What's our next trip?",
+        "How much have we booked for Lisbon?"
+      ],
+      "trip": [
+        "What's still to pack?",
+        "What's planned for the first day?"
+      ]
+    },
+    "formulas": {
+      "money": {
+        "params": [
+          "cents"
+        ],
+        "formula": "=formatMoney(double(cents))"
+      },
+      "trip_status": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"Dreaming\" : status"
+      },
+      "status_tone": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"Booked\" ? \"success\" : status == \"Planning\" ? \"primary\" : status == \"Done\" ? \"neutral\" : \"purple\""
+      },
+      "status_colour": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"Booked\" ? \"green\" : status == \"Planning\" ? \"blue\" : status == \"Done\" ? \"grey\" : \"purple\""
+      },
+      "trip_dates": {
+        "params": [
+          "starts",
+          "ends"
+        ],
+        "formula": "=formatDate(starts, \"d MMM\") + \" – \" + formatDate(ends, \"d MMM yyyy\")"
+      },
+      "countdown": {
+        "params": [
+          "starts",
+          "ends"
+        ],
+        "formula": "=daysBetween(today(), starts) > 1 ? \"In \" + string(daysBetween(today(), starts)) + \" days\" : daysBetween(today(), starts) == 1 ? \"Tomorrow\" : daysBetween(today(), ends) >= 0 ? \"On now\" : \"Back home\""
+      },
+      "kind_colour": {
+        "params": [
+          "kind"
+        ],
+        "formula": "=kind == \"Flight\" ? \"blue\" : kind == \"Train\" ? \"indigo\" : kind == \"Car\" ? \"orange\" : kind == \"Stay\" ? \"purple\" : kind == \"Activity\" ? \"green\" : kind == \"Food\" ? \"amber\" : \"grey\""
+      }
+    },
+    "tests": [
+      {
+        "name": "A trip coming up says how soon",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "trips",
+            "values": {
+              "name": "Lisbon weekend",
+              "destination": "Lisbon",
+              "starts": "2026-06-18",
+              "ends": "2026-06-21",
+              "status": "Booked",
+              "budget": 50000
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Lisbon weekend",
+                "Lisbon",
+                "18 Jun – 21 Jun 2026",
+                "In 10 days"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A trip's page shows its plan and goes over budget in red",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "trips",
+            "values": {
+              "name": "Lisbon weekend",
+              "destination": "Lisbon",
+              "starts": "2026-06-18",
+              "ends": "2026-06-21",
+              "status": "Booked",
+              "budget": 50000
+            }
+          },
+          {
+            "table": "trip_items",
+            "values": {
+              "trip": "Lisbon weekend",
+              "day": "2026-06-18",
+              "kind": "Flight",
+              "title": "Morning flight",
+              "booking_ref": "K7Q2PX",
+              "cost": 30000
+            }
+          },
+          {
+            "table": "trip_items",
+            "values": {
+              "trip": "Lisbon weekend",
+              "day": "2026-06-18",
+              "kind": "Stay",
+              "title": "Guesthouse",
+              "cost": 30000
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Lisbon weekend"
+            },
+            "expect": {
+              "screen": "trip",
+              "shows": [
+                "In 10 days",
+                "Booked",
+                "Over budget",
+                "Morning flight",
+                "18 Jun · K7Q2PX",
+                "Guesthouse"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Packing a thing ticks it off",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "trips",
+            "values": {
+              "name": "Lisbon weekend",
+              "destination": "Lisbon",
+              "starts": "2026-06-18",
+              "ends": "2026-06-21",
+              "status": "Booked",
+              "budget": 50000
+            }
+          },
+          {
+            "table": "packing_items",
+            "values": {
+              "trip": "Lisbon weekend",
+              "item": "Passports",
+              "packed": false
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Lisbon weekend"
+            },
+            "expect": {
+              "screen": "trip",
+              "shows": [
+                "Passports"
+              ]
+            }
+          },
+          {
+            "press": "content/11/leading/checkbox/do",
+            "row": {
+              "item": "Passports"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "packing_items",
+                  "action": "update",
+                  "values": {
+                    "packed": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "trips": [
+      {
+        "name": "Lisbon long weekend",
+        "destination": "Lisbon",
+        "starts": "2027-02-12",
+        "ends": "2027-02-15",
+        "status": "Booked",
+        "travellers": "Ana and Luis",
+        "budget": 120000
+      }
+    ],
+    "trip_items": [
+      {
+        "trip": {
+          "sample": "trips",
+          "name": "Lisbon long weekend"
+        },
+        "day": "2027-02-12",
+        "kind": "Flight",
+        "title": "Morning flight out",
+        "booking_ref": "K7Q2PX",
+        "cost": 21800
+      },
+      {
+        "trip": {
+          "sample": "trips",
+          "name": "Lisbon long weekend"
+        },
+        "day": "2027-02-12",
+        "kind": "Stay",
+        "title": "Guesthouse in Alfama, 3 nights",
+        "cost": 41400
+      },
+      {
+        "trip": {
+          "sample": "trips",
+          "name": "Lisbon long weekend"
+        },
+        "day": "2027-02-13",
+        "kind": "Activity",
+        "title": "Tram 28 and the castle"
+      }
+    ],
+    "packing_items": [
+      {
+        "trip": {
+          "sample": "trips",
+          "name": "Lisbon long weekend"
+        },
+        "item": "Passports",
+        "packed": false
+      },
+      {
+        "trip": {
+          "sample": "trips",
+          "name": "Lisbon long weekend"
+        },
+        "item": "Comfortable shoes",
+        "for_whom": "Both",
+        "packed": false
+      }
+    ]
+  }
+}

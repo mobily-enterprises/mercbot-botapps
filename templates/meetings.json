@@ -1,0 +1,485 @@
+{
+  "key": "meetings",
+  "name": "Meeting notes and actions",
+  "icon": "edit",
+  "glyph": "groups",
+  "color": "#7E3FB2",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "Each meeting's agenda, notes and decisions, with the actions agreed and who owns them.",
+  "bot": "meeting-recap-writer",
+  "tables": [
+    {
+      "key": "meetings",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "held_on",
+          "type": "date",
+          "required": true,
+          "label": "Date"
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "choices": [
+            "Team",
+            "One-to-one",
+            "Board",
+            "Client",
+            "Project",
+            "Other"
+          ]
+        },
+        {
+          "key": "chair",
+          "type": "person"
+        },
+        {
+          "key": "attendees",
+          "type": "text"
+        },
+        {
+          "key": "agenda",
+          "type": "longtext"
+        },
+        {
+          "key": "notes",
+          "type": "longtext"
+        },
+        {
+          "key": "decisions",
+          "type": "longtext"
+        }
+      ]
+    },
+    {
+      "key": "meeting_actions",
+      "fields": [
+        {
+          "key": "meeting",
+          "type": "link",
+          "target": "meetings",
+          "required": true
+        },
+        {
+          "key": "action",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "owner",
+          "type": "person"
+        },
+        {
+          "key": "due",
+          "type": "date"
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "Open",
+            "Done",
+            "Dropped"
+          ]
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "meetings",
+    "navigation": {
+      "items": [
+        {
+          "screen": "meetings",
+          "label": "Meetings",
+          "icon": "notes"
+        },
+        {
+          "screen": "actions",
+          "label": "Actions",
+          "icon": "check"
+        }
+      ]
+    },
+    "screens": {
+      "meetings": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "meetings",
+            "sort": "-held_on",
+            "name": "meeting",
+            "title": "=row.title",
+            "overline": "=row.kind",
+            "supporting": "=formatDate(row.held_on, \"d MMM yyyy\")",
+            "image": "=row.kind",
+            "colour": "=kind_colour(row.kind)",
+            "open": "meeting",
+            "preset": {
+              "held_on": "=today()"
+            },
+            "fields": [
+              "title",
+              {
+                "field": "held_on",
+                "label": "Held on"
+              },
+              "kind",
+              "chair",
+              "attendees",
+              "agenda",
+              "notes",
+              "decisions"
+            ],
+            "search": "Find a meeting",
+            "empty": "No meetings yet: note the next one."
+          },
+          {
+            "type": "supporting",
+            "label": "My actions",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "meeting_actions",
+                "where": "=owner == me.id && (status == \"\" || status == \"Open\")",
+                "sort": "due",
+                "name": "action",
+                "title": "=row.action",
+                "chip": {
+                  "value": "=due_words(row.due)",
+                  "tone": "=due_tone(row.due)"
+                },
+                "tick": {
+                  "checked": "=row.status == \"Done\"",
+                  "do": [
+                    {
+                      "update": {
+                        "record": "=row",
+                        "set": {
+                          "status": "Done"
+                        }
+                      }
+                    }
+                  ],
+                  "undo": [
+                    {
+                      "update": {
+                        "record": "=row",
+                        "set": {
+                          "status": "Open"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "fields": [
+                  "action",
+                  "owner",
+                  "due"
+                ],
+                "label": "My actions",
+                "icon": "person",
+                "supporting": "=row.meeting",
+                "add": false,
+                "empty": "Nothing on your plate."
+              }
+            ]
+          }
+        ]
+      },
+      "actions": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "meeting_actions",
+            "where": "=status == \"\" || status == \"Open\"",
+            "sort": "due",
+            "name": "action",
+            "title": "=row.action",
+            "chip": {
+              "value": "=due_words(row.due)",
+              "tone": "=due_tone(row.due)"
+            },
+            "tick": {
+              "checked": "=row.status == \"Done\"",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Done"
+                    }
+                  }
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Open"
+                    }
+                  }
+                }
+              ]
+            },
+            "fields": [
+              "action",
+              "owner",
+              "due"
+            ],
+            "supporting": "=row.owner",
+            "overline": "=row.meeting",
+            "groupBy": "=due_group(row.due)",
+            "add": false,
+            "empty": "No open actions."
+          }
+        ]
+      },
+      "meeting": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "meetings",
+        "content": [
+          {
+            "type": "record",
+            "from": "meetings",
+            "name": "meeting",
+            "title": "=row.title",
+            "subtitle": "=row.kind",
+            "focus": {
+              "value": "=formatDate(row.held_on, \"d MMM yyyy\")",
+              "label": "Held",
+              "tone": "primary"
+            },
+            "fields": [
+              {
+                "field": "chair",
+                "label": "Chair",
+                "icon": "person"
+              },
+              {
+                "field": "attendees",
+                "label": "Who came",
+                "icon": "person"
+              },
+              {
+                "field": "agenda",
+                "label": "Agenda"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              },
+              {
+                "field": "decisions",
+                "label": "Decisions",
+                "icon": "done"
+              }
+            ],
+            "edit": [
+              "title",
+              {
+                "field": "held_on",
+                "label": "Held on"
+              },
+              "kind",
+              "chair",
+              "attendees",
+              "agenda",
+              "notes",
+              "decisions"
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "meeting_actions",
+            "where": "=meeting == params.id",
+            "sort": "due",
+            "name": "action",
+            "title": "=row.action",
+            "chip": {
+              "value": "=due_words(row.due)",
+              "tone": "=due_tone(row.due)"
+            },
+            "tick": {
+              "checked": "=row.status == \"Done\"",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Done"
+                    }
+                  }
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Open"
+                    }
+                  }
+                }
+              ]
+            },
+            "fields": [
+              "action",
+              "owner",
+              "due"
+            ],
+            "label": "Actions",
+            "icon": "check",
+            "supporting": "=row.owner",
+            "preset": {
+              "meeting": "=params.id",
+              "status": "Open"
+            },
+            "empty": "No actions from this meeting."
+          }
+        ]
+      }
+    },
+    "brief": "You help with Meeting notes and actions. Answer what was decided, what actions are open and who owns them from the app's own meetings (title, held_on, kind, chair, attendees, agenda, notes, decisions) and actions (action, owner, due, status), never from memory.",
+    "suggestions": {
+      "meetings": [
+        "What did we decide last week?",
+        "What actions are still open?"
+      ]
+    },
+    "formulas": {
+      "due_group": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? \"Overdue\" : daysBetween(today(), d) <= 7 ? \"This week\" : \"Later\""
+      },
+      "due_words": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? string(daysBetween(d, today())) + (daysBetween(d, today()) == 1 ? \" day late\" : \" days late\") : daysBetween(today(), d) == 0 ? \"Today\" : daysBetween(today(), d) == 1 ? \"Tomorrow\" : \"In \" + string(daysBetween(today(), d)) + \" days\""
+      },
+      "due_tone": {
+        "params": [
+          "d"
+        ],
+        "formula": "=d == \"\" ? \"neutral\" : daysBetween(d, today()) > 0 ? \"danger\" : daysBetween(today(), d) <= 1 ? \"warning\" : daysBetween(today(), d) <= 7 ? \"primary\" : \"neutral\""
+      },
+      "kind_colour": {
+        "params": [
+          "kind"
+        ],
+        "formula": "=kind == \"Team\" ? \"blue\" : kind == \"One-to-one\" ? \"teal\" : kind == \"Board\" ? \"purple\" : kind == \"Client\" ? \"orange\" : kind == \"Project\" ? \"indigo\" : \"grey\""
+      }
+    },
+    "tests": [
+      {
+        "name": "A meeting's open action can be ticked done",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "meetings",
+            "values": {
+              "title": "Weekly team",
+              "held_on": "2026-06-05",
+              "kind": "Team"
+            }
+          },
+          {
+            "table": "meeting_actions",
+            "values": {
+              "meeting": "Weekly team",
+              "action": "Send the minutes",
+              "due": "2026-06-09",
+              "status": "Open"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "screen": "actions",
+            "expect": {
+              "shows": [
+                "This week",
+                "Send the minutes",
+                "Tomorrow"
+              ]
+            }
+          },
+          {
+            "press": "content/0/leading/checkbox/do",
+            "row": {
+              "action": "Send the minutes"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "meeting_actions",
+                  "action": "update",
+                  "values": {
+                    "status": "Done"
+                  }
+                }
+              ],
+              "hides": [
+                "Send the minutes"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "meetings": [
+      {
+        "title": "Weekly team meeting",
+        "held_on": "2026-11-23",
+        "kind": "Team",
+        "attendees": "Ana, Ben, Chloé",
+        "agenda": "Launch plan\nHiring\nAny other business",
+        "decisions": "Launch moves to 12 January."
+      }
+    ],
+    "meeting_actions": [
+      {
+        "meeting": {
+          "sample": "meetings",
+          "title": "Weekly team meeting"
+        },
+        "action": "Tell the customers about the new launch date",
+        "due": "2026-11-30",
+        "status": "Open"
+      },
+      {
+        "meeting": {
+          "sample": "meetings",
+          "title": "Weekly team meeting"
+        },
+        "action": "Post the designer role",
+        "due": "2026-11-27",
+        "status": "Done"
+      }
+    ]
+  }
+}

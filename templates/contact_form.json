@@ -1,0 +1,331 @@
+{
+  "key": "contact_form",
+  "name": "Contact form",
+  "icon": "mail",
+  "glyph": "contactMail",
+  "color": "#1C1C1C",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "A public form anyone can send, and a list of what came in. Make it public from its details.",
+  "bot": "website-enquiries",
+  "tables": [
+    {
+      "key": "enquiries",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "type": "email",
+          "required": true
+        },
+        {
+          "key": "message",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "New",
+            "Answered"
+          ]
+        },
+        {
+          "key": "received",
+          "type": "date"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "inbox",
+    "public": {
+      "home": "contact",
+      "tables": {
+        "enquiries": {
+          "can": [
+            "create"
+          ],
+          "write": [
+            "name",
+            "email",
+            "message",
+            "status",
+            "received"
+          ]
+        }
+      }
+    },
+    "navigation": {
+      "items": [
+        {
+          "screen": "inbox",
+          "label": "Enquiries",
+          "icon": "mail"
+        },
+        {
+          "screen": "contact",
+          "label": "Public form",
+          "icon": "open"
+        }
+      ]
+    },
+    "screens": {
+      "inbox": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "enquiries",
+            "where": "=status != \"Answered\"",
+            "sort": "-received",
+            "name": "enquiry",
+            "title": "=row.name",
+            "overline": "=formatDate(row.received, \"d MMM yyyy\")",
+            "supporting": "=row.message",
+            "image": "=row.name",
+            "colour": "amber",
+            "chip": {
+              "value": "New",
+              "tone": "warning"
+            },
+            "open": "enquiry",
+            "add": false,
+            "search": "Find an enquiry",
+            "empty": "No new enquiries: what people send from the Public form shows here."
+          },
+          {
+            "type": "supporting",
+            "label": "Answered",
+            "narrow": "hidden",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "enquiries",
+                "where": "=status == \"Answered\"",
+                "sort": "-received",
+                "label": "Answered",
+                "icon": "done",
+                "name": "enquiry",
+                "title": "=row.name",
+                "supporting": "=row.message",
+                "image": "=row.name",
+                "colour": "green",
+                "open": "enquiry",
+                "add": false,
+                "empty": "Nothing answered yet."
+              }
+            ]
+          }
+        ]
+      },
+      "enquiry": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "inbox",
+        "content": [
+          {
+            "type": "record",
+            "from": "enquiries",
+            "name": "enquiry",
+            "title": "=row.name",
+            "subtitle": "=row.email",
+            "chips": [
+              {
+                "value": "=status_of(row.status)",
+                "tone": "=row.status == \"Answered\" ? \"success\" : \"warning\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "message",
+                "label": "Their message"
+              },
+              {
+                "field": "received",
+                "label": "Received",
+                "icon": "calendar"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Answered",
+                "icon": "done",
+                "showIf": "=row.status != \"Answered\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Answered"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Marked answered."
+                  }
+                ]
+              },
+              {
+                "label": "Not answered",
+                "icon": "back",
+                "showIf": "=row.status == \"Answered\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "New"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Back to new."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "name",
+              "email",
+              "message"
+            ],
+            "remove": true
+          }
+        ]
+      },
+      "contact": {
+        "public": true,
+        "content": [
+          {
+            "type": "text",
+            "value": "Get in touch",
+            "size": "title"
+          },
+          {
+            "type": "form",
+            "table": "enquiries",
+            "fields": [
+              "name",
+              "email",
+              "message"
+            ],
+            "buttons": [
+              {
+                "type": "button",
+                "label": "Send",
+                "emphasis": "primary",
+                "do": [
+                  {
+                    "create": {
+                      "table": "enquiries",
+                      "values": "=form.values",
+                      "preset": {
+                        "status": "New",
+                        "received": "=today()"
+                      }
+                    }
+                  },
+                  {
+                    "go": {
+                      "screen": "thanks"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "thanks": {
+        "public": true,
+        "content": [
+          {
+            "type": "text",
+            "value": "Thanks, we'll get back to you soon.",
+            "size": "title"
+          }
+        ],
+        "title": "Thanks",
+        "parent": "contact"
+      }
+    },
+    "brief": "You help with the Contact form. Answer who has written in, about what, and what's still to answer from the app's own enquiries (name, email, message, status, received), never from memory.",
+    "suggestions": {
+      "inbox": [
+        "What's still to answer?",
+        "Who wrote in this week?"
+      ]
+    },
+    "formulas": {
+      "status_of": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"New\" : status"
+      }
+    },
+    "tests": [
+      {
+        "name": "A new enquiry waits to be answered",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "enquiries",
+            "values": {
+              "name": "Rosa",
+              "email": "rosa@example.com",
+              "message": "Do you deliver?",
+              "status": "New",
+              "received": "2026-06-07"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Rosa",
+                "Do you deliver?",
+                "New",
+                "7 Jun 2026"
+              ]
+            }
+          },
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Rosa"
+            }
+          },
+          {
+            "press": "Answered",
+            "expect": {
+              "saved": [
+                {
+                  "table": "enquiries",
+                  "action": "update",
+                  "values": {
+                    "status": "Answered"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {}
+}

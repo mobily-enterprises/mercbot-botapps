@@ -1,0 +1,352 @@
+{
+  "key": "takings",
+  "name": "Daily takings",
+  "icon": "chart",
+  "glyph": "pointOfSale",
+  "color": "#5A7A16",
+  "audiences": [
+    "business"
+  ],
+  "description": "Cash up at the end of each day: card and cash takings, the float, and the trend week by week.",
+  "tables": [
+    {
+      "key": "takings",
+      "fields": [
+        {
+          "key": "day",
+          "type": "date",
+          "required": true,
+          "label": "Date"
+        },
+        {
+          "key": "till",
+          "type": "choice",
+          "choices": [
+            "Main till",
+            "Second till",
+            "Web shop",
+            "Market stall"
+          ]
+        },
+        {
+          "key": "cash",
+          "type": "money",
+          "min": 0
+        },
+        {
+          "key": "card",
+          "type": "money",
+          "min": 0
+        },
+        {
+          "key": "total",
+          "type": "money",
+          "formula": "=cash + card"
+        },
+        {
+          "key": "float_left",
+          "type": "money",
+          "min": 0,
+          "label": "Float left in the till"
+        },
+        {
+          "key": "counted_by",
+          "type": "person"
+        },
+        {
+          "key": "summary",
+          "type": "text",
+          "label": "Note"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "days",
+    "navigation": {
+      "items": [
+        {
+          "screen": "days",
+          "label": "Days",
+          "icon": "calendar"
+        },
+        {
+          "screen": "trend",
+          "label": "Trend",
+          "icon": "chart"
+        }
+      ]
+    },
+    "screens": {
+      "days": {
+        "data": {
+          "thisMonth": {
+            "from": "takings",
+            "where": "=day >= startOfMonth(today())",
+            "groupBy": "till",
+            "sum": "total",
+            "grandTotal": true
+          }
+        },
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "takings",
+            "sort": "-day",
+            "name": "day",
+            "title": "=formatDate(row.day, \"d MMM yyyy\")",
+            "overline": "=row.till",
+            "supporting": "=\"Cash \" + money(row.cash) + \" · card \" + money(row.card)",
+            "groupBy": "=formatDate(row.day, \"MMM yyyy\")",
+            "image": "=row.till",
+            "colour": "=till_colour(row.till)",
+            "chip": {
+              "value": "=money(row.total)",
+              "tone": "primary"
+            },
+            "open": "day",
+            "preset": {
+              "day": "=today()",
+              "till": "Main till"
+            },
+            "fields": [
+              "day",
+              "till",
+              "cash",
+              "card",
+              {
+                "field": "float_left",
+                "label": "Float left"
+              },
+              {
+                "field": "counted_by",
+                "label": "Counted by"
+              },
+              "summary"
+            ],
+            "empty": "No days yet: cash up today with the button."
+          },
+          {
+            "type": "supporting",
+            "label": "This month",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "totals",
+                "label": "This month, by till",
+                "rows": "=data.thisMonth"
+              }
+            ]
+          }
+        ]
+      },
+      "trend": {
+        "data": {
+          "byWeek": {
+            "from": "takings",
+            "where": "=day >= addDays(today(), -182)",
+            "groupBy": "day",
+            "by": "week",
+            "sum": "total"
+          },
+          "byMonth": {
+            "from": "takings",
+            "groupBy": "day",
+            "by": "month",
+            "sum": "total"
+          }
+        },
+        "content": [
+          {
+            "type": "chart",
+            "kind": "line",
+            "label": "Takings each week",
+            "rows": "=data.byWeek",
+            "measure": "total"
+          },
+          {
+            "type": "chart",
+            "kind": "bar",
+            "label": "Takings each month",
+            "rows": "=data.byMonth",
+            "measure": "total"
+          }
+        ]
+      },
+      "day": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "days",
+        "title": "Cash up",
+        "content": [
+          {
+            "type": "record",
+            "from": "takings",
+            "name": "day",
+            "title": "=formatDate(row.day, \"d MMM yyyy\")",
+            "subtitle": "=row.till",
+            "focus": {
+              "value": "=money(row.total)",
+              "label": "Taken",
+              "tone": "primary"
+            },
+            "fields": [
+              {
+                "field": "cash",
+                "label": "Cash",
+                "icon": "money"
+              },
+              {
+                "field": "card",
+                "label": "Card",
+                "icon": "money"
+              },
+              {
+                "field": "float_left",
+                "label": "Float left",
+                "icon": "box"
+              },
+              {
+                "field": "counted_by",
+                "label": "Counted by",
+                "icon": "person"
+              },
+              {
+                "field": "summary",
+                "label": "How it went"
+              }
+            ],
+            "edit": [
+              "day",
+              "till",
+              "cash",
+              "card",
+              {
+                "field": "float_left",
+                "label": "Float left"
+              },
+              {
+                "field": "counted_by",
+                "label": "Counted by"
+              },
+              "summary"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with Daily takings. Answer what each day and till took, in cash and card, and how weeks and months compare from the app's own takings (day, till, cash, card, total, float_left, counted_by), never from memory. Money is in cents.",
+    "suggestions": {
+      "days": [
+        "What did we take this week?",
+        "Which day was busiest this month?"
+      ]
+    },
+    "formulas": {
+      "money": {
+        "params": [
+          "cents"
+        ],
+        "formula": "=formatMoney(double(cents))"
+      },
+      "till_colour": {
+        "params": [
+          "till"
+        ],
+        "formula": "=till == \"Main till\" ? \"blue\" : till == \"Second till\" ? \"teal\" : till == \"Web shop\" ? \"purple\" : till == \"Market stall\" ? \"orange\" : \"grey\""
+      }
+    },
+    "tests": [
+      {
+        "name": "A day shows what each till took",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "takings",
+            "values": {
+              "day": "2026-06-05",
+              "till": "Main till",
+              "cash": 18450,
+              "card": 61230
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Jun 2026",
+                "5 Jun 2026",
+                "Main till",
+                "Cash 184.50 · card 612.30",
+                "796.80"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Cashing up dates it today",
+        "today": "2026-06-08",
+        "steps": [
+          {
+            "press": "Add a day"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "cash": 10000,
+              "card": 20000
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "takings",
+                  "action": "create",
+                  "values": {
+                    "day": "2026-06-08",
+                    "till": "Main till"
+                  }
+                }
+              ],
+              "shows": [
+                "8 Jun 2026",
+                "300.00"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "takings": [
+      {
+        "day": "2026-11-25",
+        "till": "Main till",
+        "cash": 18450,
+        "card": 61230,
+        "float_left": 10000,
+        "summary": "Busy lunch."
+      },
+      {
+        "day": "2026-11-26",
+        "till": "Main till",
+        "cash": 15200,
+        "card": 54810,
+        "float_left": 10000
+      },
+      {
+        "day": "2026-11-26",
+        "till": "Web shop",
+        "cash": 0,
+        "card": 22900
+      }
+    ]
+  }
+}

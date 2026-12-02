@@ -1,0 +1,434 @@
+{
+  "key": "workouts",
+  "name": "Workouts",
+  "icon": "chart",
+  "glyph": "fitnessCenter",
+  "color": "#B3261E",
+  "audiences": [
+    "personal"
+  ],
+  "description": "Runs, rides, swims and gym sessions: minutes and distance week by week, and how hard each felt. Each person's workouts are their own.",
+  "tables": [
+    {
+      "key": "workouts",
+      "personal": true,
+      "fields": [
+        {
+          "key": "on",
+          "type": "date",
+          "required": true,
+          "label": "Date"
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "choices": [
+            "Run",
+            "Walk",
+            "Cycle",
+            "Swim",
+            "Gym",
+            "Yoga",
+            "Sport",
+            "Other"
+          ]
+        },
+        {
+          "key": "minutes",
+          "type": "number",
+          "required": true,
+          "min": 1,
+          "max": 1440
+        },
+        {
+          "key": "distance_km",
+          "type": "number",
+          "min": 0,
+          "max": 1000,
+          "label": "Distance (km)"
+        },
+        {
+          "key": "effort",
+          "type": "choice",
+          "choices": [
+            "Easy",
+            "Steady",
+            "Hard",
+            "All out"
+          ]
+        },
+        {
+          "key": "pace",
+          "type": "number",
+          "label": "Minutes per km",
+          "formula": "=distance_km > 0.0 ? minutes / distance_km : 0.0"
+        },
+        {
+          "key": "notes",
+          "type": "text",
+          "label": "How it felt"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "suggestions": {
+      "log": [
+        "How much did I train this week?",
+        "What's my fastest run?"
+      ]
+    },
+    "home": "log",
+    "navigation": {
+      "items": [
+        {
+          "screen": "log",
+          "label": "Log",
+          "icon": "notes"
+        },
+        {
+          "screen": "weeks",
+          "label": "Weeks",
+          "icon": "chart"
+        },
+        {
+          "screen": "calendar",
+          "label": "Calendar",
+          "icon": "calendar"
+        }
+      ]
+    },
+    "screens": {
+      "log": {
+        "data": {
+          "thisWeek": {
+            "from": "workouts",
+            "where": "=on >= startOfWeek(today())",
+            "groupBy": "kind",
+            "sum": "minutes",
+            "grandTotal": true
+          }
+        },
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "workouts",
+            "sort": "-on",
+            "name": "workout",
+            "title": "=row.kind",
+            "overline": "=formatDate(row.on, \"d MMM\")",
+            "supporting": "=workout_line(row.minutes, row.distance_km)",
+            "groupBy": "=\"Week of \" + formatDate(startOfWeek(row.on), \"d MMM\")",
+            "image": "=row.kind",
+            "colour": "=kind_colour(row.kind)",
+            "chip": {
+              "value": "=row.effort",
+              "tone": "=effort_tone(row.effort)"
+            },
+            "open": "workout",
+            "preset": {
+              "on": "=today()"
+            },
+            "fields": [
+              "on",
+              "kind",
+              "minutes",
+              {
+                "field": "distance_km",
+                "label": "Distance",
+                "suffix": "km"
+              },
+              "effort",
+              "notes"
+            ],
+            "empty": "No workouts yet: log today's with the button."
+          },
+          {
+            "type": "supporting",
+            "label": "This week",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "totals",
+                "label": "This week, in minutes",
+                "rows": "=data.thisWeek"
+              }
+            ]
+          }
+        ]
+      },
+      "weeks": {
+        "data": {
+          "minutes": {
+            "from": "workouts",
+            "where": "=on >= addDays(today(), -84)",
+            "groupBy": "on",
+            "by": "week",
+            "sum": "minutes"
+          },
+          "km": {
+            "from": "workouts",
+            "where": "=on >= addDays(today(), -84)",
+            "groupBy": "on",
+            "by": "week",
+            "sum": "distance_km"
+          },
+          "kinds": {
+            "from": "workouts",
+            "where": "=on >= addDays(today(), -84)",
+            "groupBy": "kind"
+          }
+        },
+        "content": [
+          {
+            "type": "chart",
+            "kind": "line",
+            "label": "Minutes each week",
+            "rows": "=data.minutes",
+            "measure": "total"
+          },
+          {
+            "type": "grid",
+            "columns": 2,
+            "content": [
+              {
+                "type": "chart",
+                "kind": "bar",
+                "label": "Kilometres each week",
+                "rows": "=data.km",
+                "measure": "total"
+              },
+              {
+                "type": "chart",
+                "kind": "pie",
+                "label": "Sessions by kind",
+                "rows": "=data.kinds"
+              }
+            ]
+          }
+        ]
+      },
+      "calendar": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "calendar",
+            "from": "workouts",
+            "date": "on",
+            "name": "workout",
+            "title": "=row.kind + \" · \" + string(int(row.minutes)) + \" min\"",
+            "open": "workout",
+            "preset": {
+              "on": "=today()"
+            },
+            "fields": [
+              "on",
+              "kind",
+              "minutes",
+              {
+                "field": "distance_km",
+                "label": "Distance",
+                "suffix": "km"
+              },
+              "effort",
+              "notes"
+            ]
+          }
+        ]
+      },
+      "workout": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "log",
+        "content": [
+          {
+            "type": "record",
+            "from": "workouts",
+            "name": "workout",
+            "title": "=row.kind",
+            "subtitle": "=formatDate(row.on, \"d MMM yyyy\")",
+            "focus": {
+              "value": "=string(int(row.minutes)) + \" minutes\"",
+              "label": "=row.distance_km > 0.0 ? string(row.distance_km) + \" km\" : \"Time\"",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=row.kind",
+                "tone": "=kind_colour(row.kind)",
+                "showIf": "=row.kind != \"\""
+              },
+              {
+                "value": "=row.effort",
+                "tone": "=effort_tone(row.effort)",
+                "showIf": "=row.effort != \"\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "pace",
+                "label": "Minutes a km",
+                "icon": "clock"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              }
+            ],
+            "edit": [
+              "on",
+              "kind",
+              "minutes",
+              {
+                "field": "distance_km",
+                "label": "Distance",
+                "suffix": "km"
+              },
+              "effort",
+              "notes"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with Workouts. Answer how much the person trained, how far, how hard and how it compares with other weeks from their own workouts (on, kind, minutes, distance_km, effort, pace), never from memory.",
+    "formulas": {
+      "kind_colour": {
+        "params": [
+          "kind"
+        ],
+        "formula": "=kind == \"Run\" ? \"orange\" : kind == \"Walk\" ? \"green\" : kind == \"Cycle\" ? \"blue\" : kind == \"Swim\" ? \"teal\" : kind == \"Gym\" ? \"indigo\" : kind == \"Yoga\" ? \"purple\" : kind == \"Sport\" ? \"red\" : \"grey\""
+      },
+      "effort_tone": {
+        "params": [
+          "effort"
+        ],
+        "formula": "=effort == \"Easy\" ? \"green\" : effort == \"Steady\" ? \"blue\" : effort == \"Hard\" ? \"orange\" : effort == \"All out\" ? \"red\" : \"neutral\""
+      },
+      "workout_line": {
+        "params": [
+          "minutes",
+          "km"
+        ],
+        "formula": "=string(int(minutes)) + \" minutes\" + (km > 0.0 ? \" · \" + string(km) + \" km\" : \"\")"
+      }
+    },
+    "tests": [
+      {
+        "name": "Workouts by week, each with its time, distance and effort",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "workouts",
+            "values": {
+              "on": "2026-06-08",
+              "kind": "Run",
+              "minutes": 32,
+              "distance_km": 5.2,
+              "effort": "Steady"
+            }
+          },
+          {
+            "table": "workouts",
+            "values": {
+              "on": "2026-06-02",
+              "kind": "Gym",
+              "minutes": 45,
+              "effort": "Hard"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Week of 8 Jun",
+                "Run",
+                "32 minutes · 5.2 km",
+                "Steady",
+                "Week of 1 Jun",
+                "Gym",
+                "Hard"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Logging a workout dates it today",
+        "today": "2026-06-08",
+        "steps": [
+          {
+            "press": "Add a workout"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "kind": "Swim",
+              "minutes": 40
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "workouts",
+                  "action": "create",
+                  "values": {
+                    "on": "2026-06-08",
+                    "kind": "Swim"
+                  }
+                }
+              ],
+              "shows": [
+                "Swim",
+                "40 minutes"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "workouts": [
+      {
+        "on": "2026-11-23",
+        "kind": "Run",
+        "minutes": 32,
+        "distance_km": 5.2,
+        "effort": "Steady",
+        "notes": "Legs heavy at first."
+      },
+      {
+        "on": "2026-11-25",
+        "kind": "Gym",
+        "minutes": 45,
+        "effort": "Hard"
+      },
+      {
+        "on": "2026-11-26",
+        "kind": "Cycle",
+        "minutes": 70,
+        "distance_km": 24,
+        "effort": "Easy"
+      }
+    ]
+  },
+  "upgrades": [
+    {
+      "id": "each-persons-own",
+      "note": "Each workout becomes only its logger's to see, and one a bot logged becomes yours.",
+      "steps": [
+        {
+          "own": {
+            "table": "workouts"
+          }
+        }
+      ]
+    }
+  ]
+}

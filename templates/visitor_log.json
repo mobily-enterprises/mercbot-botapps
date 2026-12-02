@@ -1,0 +1,447 @@
+{
+  "key": "visitor_log",
+  "name": "Visitor sign-in",
+  "icon": "person",
+  "glyph": "badge",
+  "color": "#1C1C1C",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "A sign-in page for the reception tablet: visitors say who they're seeing, and the home's owners and admins are told.",
+  "tables": [
+    {
+      "key": "office_visits",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true,
+          "label": "Your name"
+        },
+        {
+          "key": "company",
+          "type": "text"
+        },
+        {
+          "key": "email",
+          "type": "email"
+        },
+        {
+          "key": "visiting",
+          "type": "text",
+          "required": true,
+          "label": "Who you're visiting"
+        },
+        {
+          "key": "purpose",
+          "type": "choice",
+          "choices": [
+            "Meeting",
+            "Interview",
+            "Delivery",
+            "Contractor",
+            "Other"
+          ]
+        },
+        {
+          "key": "arrived",
+          "type": "datetime"
+        },
+        {
+          "key": "left_at",
+          "type": "datetime",
+          "label": "Left"
+        },
+        {
+          "key": "badge_number",
+          "type": "text"
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "Here",
+            "Left"
+          ]
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "here",
+    "public": {
+      "home": "sign_in",
+      "tables": {
+        "office_visits": {
+          "can": [
+            "create"
+          ],
+          "write": [
+            "name",
+            "company",
+            "email",
+            "visiting",
+            "purpose",
+            "arrived",
+            "status"
+          ]
+        }
+      }
+    },
+    "navigation": {
+      "items": [
+        {
+          "screen": "here",
+          "label": "Here now",
+          "icon": "person"
+        },
+        {
+          "screen": "visits",
+          "label": "All visits",
+          "icon": "search"
+        },
+        {
+          "screen": "sign_in",
+          "label": "Sign-in page",
+          "icon": "open"
+        }
+      ]
+    },
+    "screens": {
+      "here": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "office_visits",
+            "where": "=status == \"Here\"",
+            "name": "visit",
+            "title": "=row.name",
+            "overline": "=row.company",
+            "image": "=row.name",
+            "colour": "=purpose_colour(row.purpose)",
+            "open": "visit",
+            "add": false,
+            "sort": "-arrived",
+            "supporting": "=\"Visiting \" + row.visiting + \" · since \" + formatDate(row.arrived, \"HH:mm\")",
+            "chip": {
+              "value": "=row.purpose",
+              "tone": "=purpose_colour(row.purpose)"
+            },
+            "tick": {
+              "checked": "=row.status == \"Left\"",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Left",
+                      "left_at": "=now()"
+                    }
+                  }
+                },
+                {
+                  "notify": "=row.name + \" has left\""
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Here",
+                      "left_at": null
+                    }
+                  }
+                }
+              ]
+            },
+            "empty": "Nobody's signed in right now."
+          }
+        ]
+      },
+      "visits": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "office_visits",
+            "name": "visit",
+            "title": "=row.name",
+            "overline": "=row.company",
+            "image": "=row.name",
+            "colour": "=purpose_colour(row.purpose)",
+            "open": "visit",
+            "add": false,
+            "sort": "-arrived",
+            "supporting": "=\"Visiting \" + row.visiting",
+            "groupBy": "=formatDate(row.arrived, \"d MMM yyyy\")",
+            "chip": {
+              "value": "=row.status",
+              "tone": "=row.status == \"Here\" ? \"success\" : \"neutral\""
+            },
+            "search": "Find a visitor",
+            "empty": "No visits yet."
+          }
+        ]
+      },
+      "visit": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "here",
+        "content": [
+          {
+            "type": "record",
+            "from": "office_visits",
+            "name": "visit",
+            "title": "=row.name",
+            "subtitle": "=row.company",
+            "focus": {
+              "value": "=formatDate(row.arrived, \"HH:mm\")",
+              "label": "=\"Arrived \" + formatDate(row.arrived, \"d MMM yyyy\")",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=row.status",
+                "tone": "=row.status == \"Here\" ? \"success\" : \"neutral\"",
+                "showIf": "=row.status != \"\""
+              },
+              {
+                "value": "=row.purpose",
+                "tone": "=purpose_colour(row.purpose)",
+                "showIf": "=row.purpose != \"\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "visiting",
+                "label": "Visiting",
+                "icon": "person"
+              },
+              {
+                "field": "badge_number",
+                "label": "Badge",
+                "icon": "tag"
+              },
+              {
+                "field": "email",
+                "label": "Email",
+                "icon": "mail"
+              },
+              {
+                "field": "left_at",
+                "label": "Left at",
+                "icon": "clock"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Signed out",
+                "icon": "close",
+                "showIf": "=row.status == \"Here\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Left",
+                        "left_at": "=now()"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Signed out."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "name",
+              "company",
+              "email",
+              "visiting",
+              "purpose",
+              "badge_number"
+            ],
+            "remove": true
+          }
+        ]
+      },
+      "sign_in": {
+        "public": true,
+        "content": [
+          {
+            "type": "text",
+            "value": "Welcome. Please sign in.",
+            "size": "title"
+          },
+          {
+            "type": "form",
+            "table": "office_visits",
+            "fields": [
+              "name",
+              "company",
+              "email",
+              "visiting",
+              "purpose"
+            ],
+            "buttons": [
+              {
+                "type": "button",
+                "label": "Sign in",
+                "emphasis": "primary",
+                "disabled": "=!form.valid",
+                "do": [
+                  {
+                    "create": {
+                      "table": "office_visits",
+                      "values": "=form.values",
+                      "preset": {
+                        "arrived": "=now()",
+                        "status": "Here"
+                      }
+                    }
+                  },
+                  {
+                    "go": {
+                      "screen": "welcome"
+                    }
+                  }
+                ]
+              }
+            ],
+            "onSubmit": [
+              {
+                "notify": {
+                  "to": "owners",
+                  "text": "=record.name + \" is at reception to see \" + record.visiting + \".\""
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "welcome": {
+        "public": true,
+        "content": [
+          {
+            "type": "text",
+            "value": "Thanks, you're signed in.",
+            "size": "title"
+          },
+          {
+            "type": "text",
+            "value": "We've let the office know you're here. Please take a seat.",
+            "size": "body"
+          },
+          {
+            "type": "button",
+            "label": "Sign in someone else",
+            "do": [
+              {
+                "go": {
+                  "screen": "sign_in"
+                }
+              }
+            ]
+          }
+        ],
+        "title": "Welcome",
+        "parent": "sign_in"
+      }
+    },
+    "brief": "You help with Visitor sign-in. Answer who's in the building now, who they're visiting and who came when from the app's own visits (name, company, visiting, purpose, arrived, left_at, badge_number, status), never from memory.",
+    "suggestions": {
+      "here": [
+        "Who's here now?",
+        "Who visited yesterday?"
+      ]
+    },
+    "formulas": {
+      "purpose_colour": {
+        "params": [
+          "purpose"
+        ],
+        "formula": "=purpose == \"Meeting\" ? \"blue\" : purpose == \"Interview\" ? \"purple\" : purpose == \"Delivery\" ? \"orange\" : purpose == \"Contractor\" ? \"brown\" : \"grey\""
+      }
+    },
+    "tests": [
+      {
+        "name": "Who's here now, signed out with a tick",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "office_visits",
+            "values": {
+              "name": "Dan Lee",
+              "company": "Acme",
+              "visiting": "Ana",
+              "purpose": "Meeting",
+              "arrived": "2026-06-08T09:15:00.000Z",
+              "status": "Here"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Dan Lee",
+                "Acme",
+                "Visiting Ana · since 09:15",
+                "Meeting"
+              ]
+            }
+          },
+          {
+            "press": "content/0/leading/checkbox/do",
+            "row": {
+              "name": "Dan Lee"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "office_visits",
+                  "action": "update",
+                  "values": {
+                    "status": "Left"
+                  }
+                }
+              ],
+              "hides": [
+                "Dan Lee"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "office_visits": [
+      {
+        "name": "Marta Kowalska",
+        "company": "Kowalska Design",
+        "visiting": "Ana Ruiz",
+        "purpose": "Meeting",
+        "arrived": "2026-11-27T09:02:00.000Z",
+        "status": "Here",
+        "badge_number": "V-12"
+      },
+      {
+        "name": "Tom Becker",
+        "company": "Swift Couriers",
+        "visiting": "Reception",
+        "purpose": "Delivery",
+        "arrived": "2026-11-27T08:15:00.000Z",
+        "left_at": "2026-11-27T08:20:00.000Z",
+        "status": "Left"
+      }
+    ]
+  }
+}

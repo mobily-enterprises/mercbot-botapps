@@ -1,0 +1,519 @@
+{
+  "key": "purchase_requests",
+  "name": "Purchase requests",
+  "icon": "check",
+  "glyph": "shoppingCartCheckout",
+  "color": "#8F6A00",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "Ask to buy something, with a quote; it's approved, ordered and received, and big spends stand out.",
+  "uses": [
+    "organisations"
+  ],
+  "tables": [
+    {
+      "key": "purchase_requests",
+      "fields": [
+        {
+          "key": "item",
+          "type": "text",
+          "required": true,
+          "label": "What"
+        },
+        {
+          "key": "supplier",
+          "type": "link",
+          "target": "organisations"
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "required": true,
+          "min": 1
+        },
+        {
+          "key": "unit_price",
+          "type": "money",
+          "required": true,
+          "min": 0
+        },
+        {
+          "key": "total",
+          "type": "money",
+          "formula": "=quantity * unit_price"
+        },
+        {
+          "key": "needed_by",
+          "type": "date"
+        },
+        {
+          "key": "requested_by",
+          "type": "person"
+        },
+        {
+          "key": "reason",
+          "type": "longtext"
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "Requested",
+            "Approved",
+            "Ordered",
+            "Received",
+            "Declined"
+          ]
+        },
+        {
+          "key": "approver",
+          "type": "person"
+        },
+        {
+          "key": "quote",
+          "type": "file"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "home": "requests",
+    "navigation": {
+      "items": [
+        {
+          "screen": "requests",
+          "label": "Requests",
+          "icon": "cart"
+        },
+        {
+          "screen": "big",
+          "label": "Over 1,000",
+          "icon": "money"
+        }
+      ]
+    },
+    "screens": {
+      "requests": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "purchase_requests",
+            "where": "=status != \"Declined\"",
+            "sort": "-total",
+            "name": "request",
+            "title": "=row.item",
+            "overline": "=row.supplier",
+            "supporting": "=string(int(row.quantity)) + \" × \" + money(row.unit_price) + \" = \" + money(row.total)",
+            "image": "=row.item",
+            "colour": "=status_colour(req_status(row.status))",
+            "chip": {
+              "value": "=req_status(row.status)",
+              "tone": "=status_tone(req_status(row.status))"
+            },
+            "open": "request",
+            "preset": {
+              "status": "Requested",
+              "requested_by": "=me.id"
+            },
+            "fields": [
+              "item",
+              "supplier",
+              "quantity",
+              {
+                "field": "unit_price",
+                "label": "Price each"
+              },
+              {
+                "field": "needed_by",
+                "label": "Needed by"
+              },
+              "reason",
+              "quote"
+            ],
+            "search": "Find a request",
+            "empty": "Nothing asked for yet: ask to buy something with the button."
+          },
+          {
+            "type": "supporting",
+            "label": "To approve",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "purchase_requests",
+                "where": "=status == \"\" || status == \"Requested\"",
+                "sort": "needed_by",
+                "label": "To approve",
+                "icon": "alert",
+                "name": "request",
+                "title": "=row.item",
+                "supporting": "=money(row.total)",
+                "image": "=row.item",
+                "colour": "amber",
+                "open": "request",
+                "add": false,
+                "empty": "Nothing waiting for approval."
+              }
+            ]
+          }
+        ]
+      },
+      "big": {
+        "data": {
+          "big": {
+            "from": "purchase_requests",
+            "where": "=total > 100000.0",
+            "sort": "-total"
+          },
+          "byStatus": {
+            "from": "purchase_requests",
+            "groupBy": "status",
+            "sum": "total",
+            "grandTotal": true
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "value": "Requests over 1,000, biggest first.",
+            "size": "body"
+          },
+          {
+            "type": "table",
+            "rows": "=data.big",
+            "columns": [
+              {
+                "label": "What",
+                "value": "=row.item"
+              },
+              {
+                "label": "Total",
+                "value": "=row.total"
+              },
+              {
+                "label": "Asked by",
+                "value": "=row.requested_by"
+              },
+              {
+                "label": "Status",
+                "value": "=row.status",
+                "display": "chip"
+              }
+            ],
+            "onRowClick": [
+              {
+                "go": {
+                  "screen": "request",
+                  "params": {
+                    "id": "=row.id"
+                  }
+                }
+              }
+            ],
+            "empty": "No request is over 1,000."
+          },
+          {
+            "type": "totals",
+            "label": "Spend by status",
+            "rows": "=data.byStatus"
+          }
+        ]
+      },
+      "request": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "requests",
+        "data": {
+          "item": {
+            "record": "purchase_requests",
+            "id": "=params.id"
+          }
+        },
+        "content": [
+          {
+            "type": "record",
+            "from": "purchase_requests",
+            "name": "request",
+            "title": "=row.item",
+            "subtitle": "=row.supplier",
+            "focus": {
+              "value": "=money(row.total)",
+              "label": "=string(int(row.quantity)) + \" × \" + money(row.unit_price)",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=req_status(row.status)",
+                "tone": "=status_tone(req_status(row.status))"
+              }
+            ],
+            "notices": [
+              {
+                "tone": "warning",
+                "text": "Over 1,000: a bigger spend, so look twice.",
+                "showIf": "=row.total > 100000"
+              }
+            ],
+            "fields": [
+              {
+                "field": "needed_by",
+                "label": "Needed by",
+                "icon": "calendar"
+              },
+              {
+                "field": "requested_by",
+                "label": "Asked by",
+                "icon": "person"
+              },
+              {
+                "field": "approver",
+                "label": "Approver",
+                "icon": "person"
+              },
+              {
+                "field": "reason",
+                "label": "Why"
+              },
+              {
+                "field": "quote",
+                "label": "Quote",
+                "icon": "document"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Approve",
+                "icon": "done",
+                "showIf": "=req_status(row.status) == \"Requested\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Approved",
+                        "approver": "=me.id"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Approved."
+                  }
+                ]
+              },
+              {
+                "label": "Ordered",
+                "icon": "open",
+                "showIf": "=row.status == \"Approved\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Ordered"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Ordered."
+                  }
+                ]
+              },
+              {
+                "label": "Received",
+                "icon": "box",
+                "showIf": "=row.status == \"Ordered\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Received"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Received."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "item",
+              "supplier",
+              "quantity",
+              {
+                "field": "unit_price",
+                "label": "Price each"
+              },
+              {
+                "field": "needed_by",
+                "label": "Needed by"
+              },
+              "reason",
+              "quote",
+              "status"
+            ],
+            "remove": true
+          },
+          {
+            "type": "row",
+            "showIf": "=data.item.status == \"\" || data.item.status == \"Requested\"",
+            "content": [
+              {
+                "type": "button",
+                "label": "Decline",
+                "icon": "close",
+                "emphasis": "subtle",
+                "confirm": "Decline this request?",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=data.item",
+                      "set": {
+                        "status": "Declined"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Declined."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "brief": "You help with Purchase requests. Answer what's been asked for, what's waiting for approval, what's on order and what it all costs from the app's own requests (item, supplier, quantity, unit_price, total, needed_by, requested_by, status, approver), never from memory. Money is in cents.",
+    "suggestions": {
+      "requests": [
+        "What's waiting for approval?",
+        "What's over 1,000?"
+      ]
+    },
+    "formulas": {
+      "money": {
+        "params": [
+          "cents"
+        ],
+        "formula": "=formatMoney(double(cents))"
+      },
+      "status_colour": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"Requested\" ? \"amber\" : status == \"Approved\" ? \"blue\" : status == \"Ordered\" ? \"purple\" : status == \"Received\" ? \"green\" : status == \"Declined\" ? \"red\" : \"grey\""
+      },
+      "status_tone": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"Requested\" ? \"warning\" : status == \"Approved\" ? \"primary\" : status == \"Ordered\" ? \"purple\" : status == \"Received\" ? \"success\" : status == \"Declined\" ? \"danger\" : \"neutral\""
+      },
+      "req_status": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"Requested\" : status"
+      }
+    },
+    "tests": [
+      {
+        "name": "A request shows how many, what each costs and its total",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "purchase_requests",
+            "values": {
+              "item": "Ergonomic chairs",
+              "quantity": 6,
+              "unit_price": 32900,
+              "status": "Requested"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Ergonomic chairs",
+                "6 × 329.00 = 1,974.00",
+                "Requested",
+                "To approve"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Approving a request",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "purchase_requests",
+            "values": {
+              "item": "Label printer",
+              "quantity": 1,
+              "unit_price": 12900,
+              "status": "Requested"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "item": "Label printer"
+            },
+            "expect": {
+              "screen": "request",
+              "shows": [
+                "129.00",
+                "Requested"
+              ]
+            }
+          },
+          {
+            "press": "Approve",
+            "expect": {
+              "saved": [
+                {
+                  "table": "purchase_requests",
+                  "action": "update",
+                  "values": {
+                    "status": "Approved"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "purchase_requests": [
+      {
+        "item": "Ergonomic chairs",
+        "quantity": 6,
+        "unit_price": 32900,
+        "needed_by": "2027-01-10",
+        "reason": "The old ones are falling apart.",
+        "status": "Requested"
+      },
+      {
+        "item": "Label printer",
+        "quantity": 1,
+        "unit_price": 14900,
+        "status": "Ordered"
+      }
+    ]
+  }
+}

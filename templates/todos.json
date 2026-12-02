@@ -1,0 +1,1003 @@
+{
+  "key": "todos",
+  "name": "To-dos",
+  "icon": "check",
+  "glyph": "checklist",
+  "color": "#14C16F",
+  "audiences": [
+    "corporate",
+    "business",
+    "family",
+    "personal"
+  ],
+  "description": "Named lists of to-dos, by department and person: who does what, by when, and what's overdue.",
+  "uses": [
+    "departments",
+    "todo_lists",
+    "todos"
+  ],
+  "tables": [],
+  "definition": {
+    "home": "todos",
+    "brief": "You help with To-dos. Answer what's due, what's overdue and who has what from the app's own to-dos (title, assignee, status, priority, due, todo_list, parent), never from memory. A to-do is overdue when its due time has passed and it isn't Done; ticking one off marks it Done; a subtask is a to-do whose parent is another to-do. Say which list each belongs to.",
+    "suggestions": {
+      "todos": [
+        "What's overdue?",
+        "What's due this week?",
+        "What's assigned to me?"
+      ],
+      "lists": [
+        "Which list has the most open to-dos?",
+        "Who looks after the Warehouse list?"
+      ]
+    },
+    "navigation": {
+      "items": [
+        {
+          "screen": "todos",
+          "label": "To-dos",
+          "icon": "check"
+        },
+        {
+          "screen": "lists",
+          "label": "Lists",
+          "icon": "notes"
+        },
+        {
+          "screen": "departments",
+          "label": "Departments",
+          "icon": "person",
+          "settings": true
+        }
+      ]
+    },
+    "screens": {
+      "todos": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "todos",
+            "where": "=parent == \"\" && (status == \"\" || status != \"Done\")",
+            "sort": "due",
+            "name": "to-do",
+            "title": "=row.title",
+            "supporting": "=row.todo_list",
+            "groupBy": "=due_group(row.due)",
+            "chip": {
+              "value": "=due_words(row.due)",
+              "tone": "=due_tone(row.due)"
+            },
+            "tick": {
+              "checked": "=row.status == \"Done\"",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Done",
+                      "done_on": "=now()"
+                    }
+                  }
+                },
+                {
+                  "notify": "=\"Done: \" + row.title"
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "To do",
+                      "done_on": null
+                    }
+                  }
+                }
+              ]
+            },
+            "open": "task",
+            "preset": {
+              "status": "To do"
+            },
+            "fields": [
+              "title",
+              {
+                "field": "todo_list",
+                "label": "List"
+              },
+              {
+                "field": "assignee",
+                "label": "Who does it"
+              },
+              "priority",
+              {
+                "field": "due",
+                "label": "Due"
+              },
+              "notes"
+            ],
+            "search": "Find a to-do",
+            "empty": "Nothing to do. Add a to-do with the button."
+          },
+          {
+            "type": "supporting",
+            "label": "Assigned to me",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "todos",
+                "where": "=assignee == me.id && (status == \"\" || status != \"Done\")",
+                "sort": "due",
+                "label": "Assigned to me",
+                "icon": "person",
+                "name": "to-do",
+                "title": "=row.title",
+                "supporting": "=row.todo_list",
+                "chip": {
+                  "value": "=due_words(row.due)",
+                  "tone": "=due_tone(row.due)"
+                },
+                "tick": {
+                  "checked": "=row.status == \"Done\"",
+                  "do": [
+                    {
+                      "update": {
+                        "record": "=row",
+                        "set": {
+                          "status": "Done",
+                          "done_on": "=now()"
+                        }
+                      }
+                    },
+                    {
+                      "notify": "=\"Done: \" + row.title"
+                    }
+                  ],
+                  "undo": [
+                    {
+                      "update": {
+                        "record": "=row",
+                        "set": {
+                          "status": "To do",
+                          "done_on": null
+                        }
+                      }
+                    }
+                  ]
+                },
+                "open": "task",
+                "add": false,
+                "empty": "Nothing is assigned to you."
+              }
+            ]
+          }
+        ]
+      },
+      "lists": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "todo_lists",
+            "where": "=archived != true",
+            "sort": "name",
+            "name": "list",
+            "title": "=row.name",
+            "supporting": "=row.department",
+            "image": "=row.name",
+            "colour": "=row.colour",
+            "open": "todo_list",
+            "fields": [
+              "name",
+              {
+                "field": "department",
+                "hint": "Which team it belongs to"
+              },
+              {
+                "field": "owner",
+                "label": "Looked after by"
+              },
+              {
+                "field": "colour",
+                "hint": "Its colour on the lists"
+              }
+            ],
+            "search": "Find a list",
+            "empty": "No lists yet: add one for each team or project."
+          },
+          {
+            "type": "supporting",
+            "label": "Archived",
+            "narrow": "hidden",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "todo_lists",
+                "where": "=archived == true",
+                "sort": "name",
+                "label": "Archived lists",
+                "icon": "box",
+                "name": "list",
+                "title": "=row.name",
+                "image": "=row.name",
+                "colour": "=row.colour",
+                "open": "todo_list",
+                "add": false,
+                "empty": "Lists you archive show here."
+              }
+            ]
+          }
+        ]
+      },
+      "todo_list": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "lists",
+        "content": [
+          {
+            "type": "record",
+            "from": "todo_lists",
+            "name": "list",
+            "title": "=row.name",
+            "chips": [
+              {
+                "value": "=row.colour",
+                "tone": "=row.colour.lowerAscii()",
+                "showIf": "=row.colour != \"\""
+              },
+              {
+                "value": "Archived",
+                "tone": "neutral",
+                "showIf": "=row.archived == true"
+              }
+            ],
+            "notices": [
+              {
+                "tone": "warning",
+                "text": "This list is archived, so it's left off the Lists screen. Edit it to bring it back.",
+                "showIf": "=row.archived == true"
+              }
+            ],
+            "fields": [
+              {
+                "field": "department",
+                "label": "Department",
+                "icon": "person"
+              },
+              {
+                "field": "owner",
+                "label": "Looked after by"
+              }
+            ],
+            "edit": [
+              "name",
+              "department",
+              {
+                "field": "owner",
+                "label": "Looked after by"
+              },
+              "colour",
+              "archived"
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "todos",
+            "where": "=todo_list == params.id && parent == \"\" && (status == \"\" || status != \"Done\")",
+            "sort": "due",
+            "label": "To do",
+            "icon": "check",
+            "name": "to-do",
+            "title": "=row.title",
+            "supporting": "=row.assignee",
+            "chip": {
+              "value": "=due_words(row.due)",
+              "tone": "=due_tone(row.due)"
+            },
+            "tick": {
+              "checked": "=row.status == \"Done\"",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Done",
+                      "done_on": "=now()"
+                    }
+                  }
+                },
+                {
+                  "notify": "=\"Done: \" + row.title"
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "To do",
+                      "done_on": null
+                    }
+                  }
+                }
+              ]
+            },
+            "open": "task",
+            "preset": {
+              "todo_list": "=params.id",
+              "status": "To do"
+            },
+            "fields": [
+              "title",
+              {
+                "field": "assignee",
+                "label": "Who does it"
+              },
+              "priority",
+              {
+                "field": "due",
+                "label": "Due"
+              },
+              "notes"
+            ],
+            "empty": "Nothing to do on this list."
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "todos",
+            "where": "=todo_list == params.id && parent == \"\" && status == \"Done\"",
+            "sort": "-done_on",
+            "label": "Done",
+            "icon": "done",
+            "name": "to-do",
+            "title": "=row.title",
+            "supporting": "=row.assignee",
+            "chip": {
+              "value": "Done",
+              "tone": "success"
+            },
+            "tick": {
+              "checked": "=row.status == \"Done\"",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Done",
+                      "done_on": "=now()"
+                    }
+                  }
+                },
+                {
+                  "notify": "=\"Done: \" + row.title"
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "To do",
+                      "done_on": null
+                    }
+                  }
+                }
+              ]
+            },
+            "open": "task",
+            "add": false,
+            "empty": "Nothing done yet."
+          }
+        ]
+      },
+      "task": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "todos",
+        "content": [
+          {
+            "type": "record",
+            "from": "todos",
+            "name": "to-do",
+            "title": "=row.title",
+            "focus": {
+              "value": "=row.status == \"Done\" ? \"Done\" : due_words(row.due)",
+              "label": "=row.status == \"Done\" ? \"Finished\" : \"Due\"",
+              "tone": "=row.status == \"Done\" ? \"primary\" : (due_tone(row.due) == \"danger\" ? \"danger\" : (row.due == \"\" ? \"neutral\" : \"primary\"))"
+            },
+            "chips": [
+              {
+                "value": "=row.status == \"\" ? \"To do\" : row.status",
+                "tone": "=status_tone(row.status)"
+              },
+              {
+                "value": "=row.priority",
+                "tone": "=priority_tone(row.priority)",
+                "showIf": "=row.priority != \"\""
+              }
+            ],
+            "notices": [
+              {
+                "tone": "warning",
+                "text": "Nobody is doing this yet.",
+                "showIf": "=row.assignee == \"\" && row.status != \"Done\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "todo_list",
+                "label": "List",
+                "icon": "notes"
+              },
+              {
+                "field": "assignee",
+                "label": "Who does it"
+              },
+              {
+                "field": "due",
+                "label": "Due"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Start",
+                "icon": "hourglass",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Doing"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Started."
+                  }
+                ],
+                "showIf": "=row.status == \"\" || row.status == \"To do\""
+              },
+              {
+                "label": "Done",
+                "icon": "done",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Done",
+                        "done_on": "=now()"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Done."
+                  }
+                ],
+                "showIf": "=row.status != \"Done\""
+              },
+              {
+                "label": "Reopen",
+                "icon": "back",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "To do",
+                        "done_on": null
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Reopened."
+                  }
+                ],
+                "showIf": "=row.status == \"Done\""
+              }
+            ],
+            "edit": [
+              "title",
+              {
+                "field": "todo_list",
+                "label": "List"
+              },
+              {
+                "field": "assignee",
+                "label": "Who does it"
+              },
+              "status",
+              "priority",
+              "start",
+              "due",
+              "tags",
+              "notes",
+              "attachment"
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "todos",
+            "where": "=parent == params.id",
+            "sort": "due",
+            "label": "Subtasks",
+            "icon": "check",
+            "name": "subtask",
+            "title": "=row.title",
+            "supporting": "=row.assignee",
+            "chip": {
+              "value": "=due_words(row.due)",
+              "tone": "=due_tone(row.due)"
+            },
+            "tick": {
+              "checked": "=row.status == \"Done\"",
+              "do": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "Done",
+                      "done_on": "=now()"
+                    }
+                  }
+                },
+                {
+                  "notify": "=\"Done: \" + row.title"
+                }
+              ],
+              "undo": [
+                {
+                  "update": {
+                    "record": "=row",
+                    "set": {
+                      "status": "To do",
+                      "done_on": null
+                    }
+                  }
+                }
+              ]
+            },
+            "open": "task",
+            "preset": {
+              "parent": "=params.id",
+              "status": "To do"
+            },
+            "fields": [
+              "title",
+              {
+                "field": "assignee",
+                "label": "Who does it"
+              },
+              {
+                "field": "due",
+                "label": "Due"
+              }
+            ],
+            "empty": "No subtasks."
+          }
+        ]
+      },
+      "departments": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "departments",
+            "sort": "name",
+            "name": "department",
+            "title": "=row.name",
+            "supporting": "=row.lead",
+            "image": "=row.name",
+            "remove": true,
+            "fields": [
+              "name",
+              {
+                "field": "lead",
+                "label": "Led by"
+              },
+              "description"
+            ],
+            "empty": "No departments yet: add the teams your lists belong to."
+          }
+        ]
+      }
+    },
+    "formulas": {
+      "due_group": {
+        "params": [
+          "due"
+        ],
+        "formula": "=due == \"\" ? \"No due date\" : (daysBetween(due, today()) > 0 ? \"Overdue\" : (daysBetween(today(), due) == 0 ? \"Today\" : (daysBetween(today(), due) <= 7 ? \"This week\" : \"Later\")))"
+      },
+      "due_words": {
+        "params": [
+          "due"
+        ],
+        "formula": "=due == \"\" ? \"No date\" : (daysBetween(due, today()) > 0 ? string(daysBetween(due, today())) + (daysBetween(due, today()) == 1 ? \" day late\" : \" days late\") : (daysBetween(today(), due) == 0 ? \"Today\" : (daysBetween(today(), due) == 1 ? \"Tomorrow\" : \"In \" + string(daysBetween(today(), due)) + \" days\")))"
+      },
+      "due_tone": {
+        "params": [
+          "due"
+        ],
+        "formula": "=due == \"\" ? \"neutral\" : (daysBetween(due, today()) > 0 ? \"danger\" : (daysBetween(today(), due) <= 1 ? \"warning\" : (daysBetween(today(), due) <= 7 ? \"primary\" : \"neutral\")))"
+      },
+      "status_tone": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"Done\" ? \"success\" : (status == \"Doing\" ? \"primary\" : (status == \"Waiting\" ? \"warning\" : \"neutral\"))"
+      },
+      "priority_tone": {
+        "params": [
+          "priority"
+        ],
+        "formula": "=priority == \"Urgent\" ? \"danger\" : (priority == \"High\" ? \"warning\" : \"neutral\")"
+      }
+    },
+    "tests": [
+      {
+        "name": "Adding a to-do puts it under its day",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "todo_lists",
+            "values": {
+              "name": "Garden",
+              "colour": "Green"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "Add a to-do"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "title": "Mow the lawn",
+              "due": "2026-06-08T09:00:00.000Z"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "todos",
+                  "action": "create",
+                  "values": {
+                    "title": "Mow the lawn",
+                    "status": "To do"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "expect": {
+          "shows": [
+            "Today",
+            "Mow the lawn"
+          ]
+        }
+      },
+      {
+        "name": "A late to-do says how late, and one tomorrow says so",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "todos",
+            "values": {
+              "title": "Call Ana",
+              "status": "To do",
+              "due": "2026-06-06T09:00:00.000Z"
+            }
+          },
+          {
+            "table": "todos",
+            "values": {
+              "title": "Book the room",
+              "status": "To do",
+              "due": "2026-06-09T09:00:00.000Z"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Overdue",
+                "2 days late",
+                "Call Ana",
+                "This week",
+                "Tomorrow",
+                "Book the room"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Ticking a to-do marks it done, and Undo reopens it",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "todo_lists",
+            "values": {
+              "name": "Garden",
+              "colour": "Green"
+            }
+          },
+          {
+            "table": "todos",
+            "values": {
+              "title": "Call Ana",
+              "status": "To do",
+              "due": "2026-06-09T09:00:00.000Z",
+              "todo_list": "Garden"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/leading/checkbox/do",
+            "row": {
+              "title": "Call Ana"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "todos",
+                  "action": "update",
+                  "values": {
+                    "status": "Done"
+                  }
+                }
+              ],
+              "notify": "Done: Call Ana",
+              "hides": [
+                "Call Ana"
+              ]
+            }
+          },
+          {
+            "screen": "lists",
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Garden"
+            },
+            "expect": {
+              "screen": "todo_list",
+              "shows": [
+                "Call Ana"
+              ]
+            }
+          },
+          {
+            "press": "content/8/leading/checkbox/undo",
+            "row": {
+              "title": "Call Ana"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "todos",
+                  "action": "update",
+                  "values": {
+                    "status": "To do",
+                    "done_on": null
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "screen": "todos",
+            "expect": {
+              "shows": [
+                "Tomorrow",
+                "Call Ana"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A late to-do's page leads with how late it is",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "todos",
+            "values": {
+              "title": "Call Ana",
+              "status": "Doing",
+              "priority": "Urgent",
+              "due": "2026-06-05T09:00:00.000Z"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "title": "Call Ana"
+            },
+            "expect": {
+              "screen": "task",
+              "shows": [
+                "3 days late",
+                "Doing",
+                "Urgent"
+              ]
+            }
+          },
+          {
+            "press": "Done",
+            "expect": {
+              "saved": [
+                {
+                  "table": "todos",
+                  "action": "update",
+                  "values": {
+                    "status": "Done"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A list's page adds a to-do already on it",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "todo_lists",
+            "values": {
+              "name": "Garden",
+              "colour": "Green"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "screen": "lists",
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Garden"
+            },
+            "expect": {
+              "screen": "todo_list",
+              "shows": [
+                "Garden",
+                "Nothing to do on this list."
+              ]
+            }
+          },
+          {
+            "press": "Add a to-do"
+          },
+          {
+            "press": "Add",
+            "values": {
+              "title": "Buy bulbs"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "todos",
+                  "action": "create",
+                  "values": {
+                    "title": "Buy bulbs",
+                    "status": "To do"
+                  }
+                }
+              ],
+              "shows": [
+                "Buy bulbs"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "departments": [
+      {
+        "name": "Operations"
+      },
+      {
+        "name": "Marketing"
+      }
+    ],
+    "todo_lists": [
+      {
+        "name": "Winter launch",
+        "department": {
+          "sample": "departments",
+          "name": "Marketing"
+        },
+        "colour": "Purple"
+      },
+      {
+        "name": "Warehouse",
+        "department": {
+          "sample": "departments",
+          "name": "Operations"
+        },
+        "colour": "Orange"
+      }
+    ],
+    "todos": [
+      {
+        "title": "Send the launch email",
+        "todo_list": {
+          "sample": "todo_lists",
+          "name": "Winter launch"
+        },
+        "status": "Doing",
+        "priority": "High",
+        "due": "2026-11-28T09:00:00.000Z",
+        "notes": "Final copy is in the shared folder."
+      },
+      {
+        "title": "Book the photographer",
+        "todo_list": {
+          "sample": "todo_lists",
+          "name": "Winter launch"
+        },
+        "status": "To do",
+        "priority": "Normal",
+        "due": "2026-12-02T10:00:00.000Z"
+      },
+      {
+        "title": "Order gift boxes",
+        "todo_list": {
+          "sample": "todo_lists",
+          "name": "Warehouse"
+        },
+        "status": "Waiting",
+        "priority": "Urgent",
+        "due": "2026-11-27T16:00:00.000Z",
+        "notes": "Waiting on the supplier's quote."
+      },
+      {
+        "title": "Count the December stock",
+        "todo_list": {
+          "sample": "todo_lists",
+          "name": "Warehouse"
+        },
+        "status": "To do",
+        "priority": "Low",
+        "due": "2026-12-09T09:00:00.000Z"
+      },
+      {
+        "title": "Tidy the packing bench",
+        "todo_list": {
+          "sample": "todo_lists",
+          "name": "Warehouse"
+        },
+        "status": "Done",
+        "done_on": "2026-11-26T15:00:00.000Z"
+      }
+    ]
+  },
+  "upgrades": []
+}

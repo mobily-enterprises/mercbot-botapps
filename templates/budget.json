@@ -1,0 +1,649 @@
+{
+  "key": "budget",
+  "name": "Budget",
+  "icon": "chart",
+  "glyph": "accountBalanceWallet",
+  "color": "#0B7A5B",
+  "audiences": [
+    "family",
+    "personal"
+  ],
+  "description": "What comes in and goes out, by category against a monthly limit, month by month.",
+  "bot": "money-check-in",
+  "tables": [
+    {
+      "key": "budget_categories",
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "required": true,
+          "unique": true
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "choices": [
+            "Needs",
+            "Wants",
+            "Savings",
+            "Income"
+          ]
+        },
+        {
+          "key": "monthly_limit",
+          "type": "money",
+          "min": 0,
+          "label": "Monthly limit"
+        }
+      ]
+    },
+    {
+      "key": "transactions",
+      "fields": [
+        {
+          "key": "on",
+          "type": "date",
+          "required": true,
+          "label": "Date"
+        },
+        {
+          "key": "description",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "category",
+          "type": "link",
+          "target": "budget_categories"
+        },
+        {
+          "key": "direction",
+          "type": "choice",
+          "choices": [
+            "Out",
+            "In"
+          ],
+          "label": "In or out"
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "required": true,
+          "min": 0
+        },
+        {
+          "key": "account",
+          "type": "choice",
+          "choices": [
+            "Card",
+            "Cash",
+            "Bank transfer",
+            "Other"
+          ]
+        },
+        {
+          "key": "receipt",
+          "type": "image"
+        },
+        {
+          "key": "notes",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "suggestions": {
+      "month": [
+        "How much is left for groceries?",
+        "Where did most of our money go this month?"
+      ]
+    },
+    "home": "month",
+    "navigation": {
+      "items": [
+        {
+          "screen": "month",
+          "label": "This month",
+          "icon": "chart"
+        },
+        {
+          "screen": "transactions",
+          "label": "Transactions",
+          "icon": "money"
+        },
+        {
+          "screen": "trend",
+          "label": "By month",
+          "icon": "calendar"
+        },
+        {
+          "screen": "categories",
+          "label": "Categories",
+          "icon": "tag",
+          "settings": true
+        }
+      ]
+    },
+    "screens": {
+      "month": {
+        "data": {
+          "earned": {
+            "from": "transactions",
+            "where": "=direction == \"In\" && on >= startOfMonth(today())",
+            "groupBy": "category",
+            "sum": "amount",
+            "grandTotal": true
+          },
+          "spent": {
+            "from": "transactions",
+            "where": "=direction == \"Out\" && on >= startOfMonth(today())",
+            "groupBy": "category",
+            "sum": "amount",
+            "grandTotal": true
+          }
+        },
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "budget_categories",
+            "rows": {
+              "script": "month_categories"
+            },
+            "name": "category",
+            "title": "=row.name",
+            "supporting": "=row.limit > 0 ? money(row.spent) + \" of \" + money(row.limit) : \"\"",
+            "image": "=row.name",
+            "colour": "=kind_colour(row.kind)",
+            "chip": {
+              "value": "=left_words(double(row.limit), double(row.spent))",
+              "tone": "=left_tone(double(row.limit), double(row.spent))"
+            },
+            "open": "category",
+            "fields": [
+              "name",
+              "kind",
+              {
+                "field": "monthly_limit",
+                "label": "A month, at most"
+              }
+            ],
+            "empty": "No categories yet: add the first one, with what it may spend a month."
+          },
+          {
+            "type": "supporting",
+            "label": "This month",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "chart",
+                "kind": "pie",
+                "label": "Spent, by category",
+                "rows": "=data.spent",
+                "measure": "total"
+              },
+              {
+                "type": "totals",
+                "label": "In this month",
+                "rows": "=data.earned"
+              }
+            ]
+          }
+        ]
+      },
+      "transactions": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "transactions",
+            "sort": "-on",
+            "name": "transaction",
+            "title": "=row.description",
+            "overline": "=row.category",
+            "supporting": "=formatDate(row.on, \"d MMM\") + (row.account != \"\" ? \" · \" + row.account : \"\")",
+            "groupBy": "=formatDate(row.on, \"MMM yyyy\")",
+            "chip": {
+              "value": "=signed(row.direction, row.amount)",
+              "tone": "=row.direction == \"In\" ? \"green\" : \"neutral\""
+            },
+            "open": "transaction",
+            "preset": {
+              "on": "=today()",
+              "direction": "Out"
+            },
+            "fields": [
+              "on",
+              "description",
+              "category",
+              {
+                "field": "direction",
+                "label": "In or out"
+              },
+              "amount",
+              "account",
+              "receipt",
+              "notes"
+            ],
+            "search": "Find a transaction",
+            "empty": "No transactions yet: add what you spend and earn."
+          }
+        ]
+      },
+      "transaction": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "transactions",
+        "content": [
+          {
+            "type": "record",
+            "from": "transactions",
+            "name": "transaction",
+            "title": "=row.description",
+            "subtitle": "=row.category",
+            "focus": {
+              "value": "=signed(row.direction, row.amount)",
+              "label": "=formatDate(row.on, \"d MMM yyyy\")",
+              "tone": "=row.direction == \"In\" ? \"primary\" : \"neutral\""
+            },
+            "fields": [
+              {
+                "field": "account",
+                "label": "Paid with",
+                "icon": "money"
+              },
+              {
+                "field": "notes",
+                "label": "Notes"
+              },
+              {
+                "field": "receipt",
+                "label": "Receipt",
+                "icon": "picture"
+              }
+            ],
+            "edit": [
+              "on",
+              "description",
+              "category",
+              {
+                "field": "direction",
+                "label": "In or out"
+              },
+              "amount",
+              "account",
+              "receipt",
+              "notes"
+            ],
+            "remove": true
+          }
+        ]
+      },
+      "trend": {
+        "data": {
+          "spent": {
+            "from": "transactions",
+            "where": "=direction == \"Out\" && on >= addDays(today(), -365)",
+            "groupBy": "on",
+            "by": "month",
+            "sum": "amount"
+          },
+          "earned": {
+            "from": "transactions",
+            "where": "=direction == \"In\" && on >= addDays(today(), -365)",
+            "groupBy": "on",
+            "by": "month",
+            "sum": "amount"
+          }
+        },
+        "content": [
+          {
+            "type": "chart",
+            "kind": "bar",
+            "label": "Spent each month",
+            "rows": "=data.spent",
+            "measure": "total"
+          },
+          {
+            "type": "chart",
+            "kind": "bar",
+            "label": "In each month",
+            "rows": "=data.earned",
+            "measure": "total"
+          }
+        ]
+      },
+      "categories": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "budget_categories",
+            "sort": "name",
+            "name": "category",
+            "title": "=row.name",
+            "supporting": "=row.kind",
+            "image": "=row.name",
+            "colour": "=kind_colour(row.kind)",
+            "chip": {
+              "value": "=row.monthly_limit > 0 ? money(row.monthly_limit) + \" a month\" : \"\"",
+              "tone": "neutral"
+            },
+            "open": "category",
+            "fields": [
+              "name",
+              "kind",
+              {
+                "field": "monthly_limit",
+                "label": "A month, at most"
+              }
+            ],
+            "empty": "No categories yet: add groceries, bills, fun and the rest."
+          }
+        ]
+      },
+      "category": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "month",
+        "data": {
+          "spent": {
+            "from": "transactions",
+            "where": "=category == params.id && direction == \"Out\" && on >= startOfMonth(today())",
+            "groupBy": "category",
+            "sum": "amount"
+          }
+        },
+        "content": [
+          {
+            "type": "record",
+            "from": "budget_categories",
+            "name": "category",
+            "title": "=row.name",
+            "subtitle": "=row.kind",
+            "focus": {
+              "value": "=money(size(data.spent) > 0 ? data.spent[0].total : 0)",
+              "label": "=row.monthly_limit > 0 ? \"Spent this month, of \" + money(row.monthly_limit) : \"Spent this month\"",
+              "tone": "primary"
+            },
+            "chips": [
+              {
+                "value": "=row.kind",
+                "tone": "=kind_colour(row.kind)",
+                "showIf": "=row.kind != \"\""
+              }
+            ],
+            "edit": [
+              "name",
+              "kind",
+              {
+                "field": "monthly_limit",
+                "label": "A month, at most"
+              }
+            ],
+            "remove": true
+          },
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "transactions",
+            "where": "=category == params.id",
+            "sort": "-on",
+            "label": "Its transactions",
+            "icon": "money",
+            "name": "transaction",
+            "title": "=row.description",
+            "supporting": "=formatDate(row.on, \"d MMM yyyy\")",
+            "chip": {
+              "value": "=signed(row.direction, row.amount)",
+              "tone": "=row.direction == \"In\" ? \"green\" : \"neutral\""
+            },
+            "open": "transaction",
+            "preset": {
+              "category": "=params.id",
+              "on": "=today()",
+              "direction": "Out"
+            },
+            "fields": [
+              "on",
+              "description",
+              "category",
+              {
+                "field": "direction",
+                "label": "In or out"
+              },
+              "amount",
+              "account",
+              "receipt",
+              "notes"
+            ],
+            "empty": "Nothing in this category yet."
+          }
+        ]
+      }
+    },
+    "brief": "You help with the Budget. Answer what's been spent this month, what's left in each category and how months compare from the app's own categories (name, kind, monthly_limit) and transactions (on, description, category, direction, amount), never from memory. Money is in cents.",
+    "formulas": {
+      "money": {
+        "params": [
+          "cents"
+        ],
+        "formula": "=formatMoney(double(cents))"
+      },
+      "kind_colour": {
+        "params": [
+          "kind"
+        ],
+        "formula": "=kind == \"Needs\" ? \"blue\" : kind == \"Wants\" ? \"orange\" : kind == \"Savings\" ? \"green\" : kind == \"Income\" ? \"teal\" : \"grey\""
+      },
+      "left_words": {
+        "params": [
+          "limit",
+          "spent"
+        ],
+        "formula": "=limit > 0.0 ? (spent > limit ? formatMoney(spent - limit) + \" over\" : formatMoney(limit - spent) + \" left\") : formatMoney(spent) + \" spent\""
+      },
+      "left_tone": {
+        "params": [
+          "limit",
+          "spent"
+        ],
+        "formula": "=limit > 0.0 ? (spent > limit ? \"danger\" : spent > limit * 0.8 ? \"warning\" : \"success\") : \"neutral\""
+      },
+      "signed": {
+        "params": [
+          "direction",
+          "amount"
+        ],
+        "formula": "=(direction == \"In\" ? \"+\" : \"−\") + formatMoney(double(amount))"
+      }
+    },
+    "tests": [
+      {
+        "name": "This month says what's left in each category",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "budget_categories",
+            "values": {
+              "name": "Groceries",
+              "kind": "Needs",
+              "monthly_limit": 40000
+            }
+          },
+          {
+            "table": "transactions",
+            "values": {
+              "on": "2026-06-03",
+              "description": "Supermarket",
+              "category": "Groceries",
+              "direction": "Out",
+              "amount": 6420
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Groceries",
+                "64.20 of 400.00",
+                "335.80 left"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A transaction shows in or out",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "budget_categories",
+            "values": {
+              "name": "Groceries",
+              "kind": "Needs",
+              "monthly_limit": 40000
+            }
+          },
+          {
+            "table": "transactions",
+            "values": {
+              "on": "2026-06-03",
+              "description": "Supermarket",
+              "category": "Groceries",
+              "direction": "Out",
+              "amount": 6420
+            }
+          }
+        ],
+        "steps": [
+          {
+            "screen": "transactions",
+            "expect": {
+              "shows": [
+                "Jun 2026",
+                "Supermarket",
+                "Groceries",
+                "−64.20"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "budget_categories": [
+      {
+        "name": "Groceries",
+        "kind": "Needs",
+        "monthly_limit": 40000
+      },
+      {
+        "name": "Eating out",
+        "kind": "Wants",
+        "monthly_limit": 15000
+      },
+      {
+        "name": "Salary",
+        "kind": "Income"
+      }
+    ],
+    "transactions": [
+      {
+        "on": "2026-11-25",
+        "description": "Supermarket",
+        "category": {
+          "sample": "budget_categories",
+          "name": "Groceries"
+        },
+        "direction": "Out",
+        "amount": 6420,
+        "account": "Card"
+      },
+      {
+        "on": "2026-11-22",
+        "description": "Pizza with friends",
+        "category": {
+          "sample": "budget_categories",
+          "name": "Eating out"
+        },
+        "direction": "Out",
+        "amount": 2850,
+        "account": "Card"
+      },
+      {
+        "on": "2026-11-25",
+        "description": "November salary",
+        "category": {
+          "sample": "budget_categories",
+          "name": "Salary"
+        },
+        "direction": "In",
+        "amount": 285000,
+        "account": "Bank transfer"
+      }
+    ]
+  },
+  "scripts": [
+    {
+      "key": "month_categories",
+      "kind": "source",
+      "summary": "Each spending category with what's been spent in it this month, against its monthly limit.",
+      "settings": {},
+      "code": "// Each spending category with what's been spent in it this month (money out), against its monthly limit.\nasync function main() {\n  // A read gives one page (at most 100), so a long list of categories is read page by page.\n  const categories = [];\n  for (let page = 1; ; page += 1) {\n    const rows = await records.list(\"budget_categories\", { sort: \"name\", limit: 100, page });\n    categories.push(...rows);\n    if (rows.length < 100) break;\n  }\n  if (!categories.length) return [];\n  const first = today().slice(0, 8) + \"01\";\n  // Added up in the store, every transaction out this month: a list gives one page of them.\n  const out = await records.totals(\"transactions\", { groupBy: \"category\", sum: \"amount\", where: \"=direction == \\\"Out\\\" && on >= params.first\", params: { first } });\n  return categories.filter((category) => category.kind !== \"Income\").map((category) => {\n    const spent = Number((out.find((group) => String(group.key) === category.id) || {}).total || 0);\n    return { id: category.id, name: category.name, kind: category.kind || \"\", limit: Number(category.monthly_limit || 0), spent };\n  });\n}\n",
+      "tests": [
+        {
+          "name": "each spending category, income and last year left out",
+          "input": null,
+          "records": {
+            "budget_categories": [
+              {
+                "name": "Groceries",
+                "kind": "Needs",
+                "monthly_limit": 40000
+              },
+              {
+                "name": "Salary",
+                "kind": "Income"
+              }
+            ],
+            "transactions": [
+              {
+                "on": "2020-01-01",
+                "description": "Old",
+                "category": "1",
+                "direction": "Out",
+                "amount": 999
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": "1",
+              "name": "Groceries",
+              "kind": "Needs",
+              "limit": 40000,
+              "spent": 0
+            }
+          ]
+        },
+        {
+          "name": "no categories, no rows",
+          "input": null,
+          "records": {},
+          "expect": []
+        }
+      ]
+    }
+  ]
+}

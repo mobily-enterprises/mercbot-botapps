@@ -1,0 +1,446 @@
+{
+  "key": "helpdesk",
+  "name": "IT helpdesk",
+  "icon": "phone",
+  "glyph": "supportAgent",
+  "color": "#1E5BD8",
+  "audiences": [
+    "corporate",
+    "business"
+  ],
+  "description": "People report what's broken; tickets move across a board from New to Resolved, with priorities.",
+  "tables": [
+    {
+      "key": "tickets",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": "What's wrong"
+        },
+        {
+          "key": "details",
+          "type": "longtext"
+        },
+        {
+          "key": "requester",
+          "type": "person"
+        },
+        {
+          "key": "category",
+          "type": "choice",
+          "choices": [
+            "Hardware",
+            "Software",
+            "Access",
+            "Network",
+            "Other"
+          ]
+        },
+        {
+          "key": "priority",
+          "type": "choice",
+          "choices": [
+            "Low",
+            "Normal",
+            "High",
+            "Urgent"
+          ]
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "choices": [
+            "New",
+            "In progress",
+            "Waiting",
+            "Resolved"
+          ]
+        },
+        {
+          "key": "assignee",
+          "type": "person"
+        },
+        {
+          "key": "opened",
+          "type": "datetime"
+        },
+        {
+          "key": "resolved_on",
+          "type": "date"
+        },
+        {
+          "key": "screenshot",
+          "type": "image"
+        }
+      ]
+    }
+  ],
+  "definition": {
+    "suggestions": {
+      "tickets": [
+        "What's urgent?",
+        "What's assigned to me?"
+      ]
+    },
+    "home": "tickets",
+    "navigation": {
+      "items": [
+        {
+          "screen": "tickets",
+          "label": "Tickets",
+          "icon": "alert"
+        },
+        {
+          "screen": "summary",
+          "label": "Summary",
+          "icon": "chart"
+        }
+      ]
+    },
+    "screens": {
+      "tickets": {
+        "content": [
+          {
+            "type": "records",
+            "kind": "list",
+            "from": "tickets",
+            "where": "=status != \"Resolved\"",
+            "sort": "-opened",
+            "name": "ticket",
+            "title": "=row.title",
+            "overline": "=row.priority + (row.category != \"\" ? \" · \" + row.category : \"\")",
+            "image": "=row.priority",
+            "colour": "=prio_colour(row.priority)",
+            "chip": {
+              "value": "=status_of(row.status)",
+              "tone": "=status_tone(status_of(row.status))"
+            },
+            "open": "ticket",
+            "supporting": "=row.requester",
+            "groupBy": "=status_of(row.status)",
+            "preset": {
+              "status": "New",
+              "priority": "Normal",
+              "requester": "=me.id",
+              "opened": "=now()"
+            },
+            "fields": [
+              "title",
+              "details",
+              "category",
+              "priority",
+              "screenshot"
+            ],
+            "search": "Find a ticket",
+            "empty": "Nothing open: everything's working."
+          },
+          {
+            "type": "supporting",
+            "label": "Mine",
+            "narrow": "below",
+            "content": [
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "tickets",
+                "where": "=assignee == me.id && status != \"Resolved\"",
+                "sort": "-opened",
+                "name": "ticket",
+                "title": "=row.title",
+                "overline": "=row.priority + (row.category != \"\" ? \" · \" + row.category : \"\")",
+                "image": "=row.priority",
+                "colour": "=prio_colour(row.priority)",
+                "chip": {
+                  "value": "=status_of(row.status)",
+                  "tone": "=status_tone(status_of(row.status))"
+                },
+                "open": "ticket",
+                "label": "Assigned to me",
+                "icon": "person",
+                "supporting": "=row.requester",
+                "add": false,
+                "empty": "Nothing assigned to you."
+              }
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "data": {
+          "byCategory": {
+            "from": "tickets",
+            "groupBy": "category"
+          },
+          "byWeek": {
+            "from": "tickets",
+            "groupBy": "resolved_on",
+            "by": "week"
+          }
+        },
+        "content": [
+          {
+            "type": "grid",
+            "columns": 2,
+            "content": [
+              {
+                "type": "chart",
+                "kind": "pie",
+                "label": "Tickets by category",
+                "rows": "=data.byCategory"
+              },
+              {
+                "type": "chart",
+                "kind": "line",
+                "label": "Resolved each week",
+                "rows": "=data.byWeek"
+              }
+            ]
+          }
+        ]
+      },
+      "ticket": {
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "parent": "tickets",
+        "content": [
+          {
+            "type": "record",
+            "from": "tickets",
+            "name": "ticket",
+            "title": "=row.title",
+            "subtitle": "=row.category",
+            "focus": {
+              "value": "=status_of(row.status)",
+              "label": "=\"Opened \" + formatDate(row.opened, \"d MMM, HH:mm\")",
+              "tone": "=row.priority == \"Urgent\" ? \"danger\" : \"primary\""
+            },
+            "chips": [
+              {
+                "value": "=row.priority",
+                "tone": "=prio_colour(row.priority)",
+                "showIf": "=row.priority != \"\""
+              }
+            ],
+            "fields": [
+              {
+                "field": "details",
+                "label": "What's wrong"
+              },
+              {
+                "field": "requester",
+                "label": "Asked by",
+                "icon": "person"
+              },
+              {
+                "field": "assignee",
+                "label": "Working on it",
+                "icon": "person"
+              },
+              {
+                "field": "resolved_on",
+                "label": "Resolved on",
+                "icon": "done"
+              },
+              {
+                "field": "screenshot",
+                "label": "Screenshot",
+                "icon": "picture"
+              }
+            ],
+            "actions": [
+              {
+                "label": "Take it",
+                "icon": "person",
+                "showIf": "=status_of(row.status) == \"New\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "In progress",
+                        "assignee": "=me.id"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "It's yours."
+                  }
+                ]
+              },
+              {
+                "label": "Waiting",
+                "icon": "clock",
+                "showIf": "=row.status == \"In progress\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Waiting"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Waiting."
+                  }
+                ]
+              },
+              {
+                "label": "Resolved",
+                "icon": "done",
+                "showIf": "=row.status != \"Resolved\"",
+                "do": [
+                  {
+                    "update": {
+                      "record": "=row",
+                      "set": {
+                        "status": "Resolved",
+                        "resolved_on": "=today()"
+                      }
+                    }
+                  },
+                  {
+                    "notify": "Resolved."
+                  }
+                ]
+              }
+            ],
+            "edit": [
+              "title",
+              "details",
+              "category",
+              "priority",
+              "screenshot",
+              "status",
+              "assignee"
+            ],
+            "remove": true
+          }
+        ]
+      }
+    },
+    "brief": "You help with the IT helpdesk. Answer what's open, what's urgent, who's working on what and what was fixed from the app's own tickets (title, details, requester, category, priority, status, assignee, opened, resolved_on), never from memory.",
+    "formulas": {
+      "prio_colour": {
+        "params": [
+          "priority"
+        ],
+        "formula": "=priority == \"Low\" ? \"green\" : priority == \"Normal\" ? \"blue\" : priority == \"High\" ? \"orange\" : priority == \"Urgent\" ? \"red\" : \"grey\""
+      },
+      "status_tone": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"In progress\" ? \"primary\" : status == \"Waiting\" ? \"warning\" : status == \"Resolved\" ? \"success\" : \"neutral\""
+      },
+      "status_of": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"New\" : status"
+      }
+    },
+    "tests": [
+      {
+        "name": "Open tickets are grouped by status, with their priority",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "tickets",
+            "values": {
+              "title": "Printer jammed",
+              "category": "Hardware",
+              "priority": "Urgent",
+              "status": "New"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "New",
+                "Printer jammed",
+                "Urgent · Hardware"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Resolving a ticket dates it today",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "tickets",
+            "values": {
+              "title": "Printer jammed",
+              "priority": "Normal",
+              "status": "In progress"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "title": "Printer jammed"
+            },
+            "expect": {
+              "screen": "ticket",
+              "shows": [
+                "In progress"
+              ]
+            }
+          },
+          {
+            "press": "Resolved",
+            "expect": {
+              "saved": [
+                {
+                  "table": "tickets",
+                  "action": "update",
+                  "values": {
+                    "status": "Resolved",
+                    "resolved_on": "2026-06-08"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "sample": {
+    "tickets": [
+      {
+        "title": "Can't connect to the office VPN",
+        "details": "Says my certificate expired since this morning.",
+        "category": "Network",
+        "priority": "High",
+        "status": "New",
+        "opened": "2026-11-26T08:40:00.000Z"
+      },
+      {
+        "title": "Need access to the finance drive",
+        "category": "Access",
+        "priority": "Normal",
+        "status": "In progress",
+        "opened": "2026-11-24T13:05:00.000Z"
+      },
+      {
+        "title": "Second monitor flickers",
+        "category": "Hardware",
+        "priority": "Low",
+        "status": "Waiting",
+        "opened": "2026-11-20T10:15:00.000Z"
+      }
+    ]
+  }
+}
