@@ -106,7 +106,6 @@
                 "name": "lead",
                 "title": "=row.contact",
                 "image": "=row.contact",
-                "colour": "=lead_colour(row.stage)",
                 "open": "lead",
                 "sort": "next_step_date",
                 "label": "Follow up",
@@ -169,7 +168,7 @@
               "owner"
             ],
             "search": "Find a deal",
-            "empty": "No deals yet."
+            "empty": "No deals yet: add one with the button."
           },
           {
             "type": "supporting",
@@ -207,7 +206,11 @@
               "notes"
             ],
             "search": "Find a contact",
-            "empty": "No contacts yet."
+            "empty": "No contacts yet: add one with the button.",
+            "chip": {
+              "value": "=row.comes_from.startsWith(\"Google\") ? \"Google\" : (row.comes_from.startsWith(\"Outlook\") ? \"Outlook\" : (row.comes_from.startsWith(\"CardDAV\") ? \"CardDAV\" : \"\"))",
+              "tone": "neutral"
+            }
           }
         ]
       },
@@ -255,7 +258,13 @@
               "phone",
               "notes"
             ],
-            "remove": true
+            "remove": true,
+            "chips": [
+              {
+                "value": "=row.comes_from != \"\" ? row.comes_from : \"Added here\"",
+                "tone": "neutral"
+              }
+            ]
           },
           {
             "type": "records",
@@ -325,7 +334,7 @@
               "closes",
               "owner"
             ],
-            "empty": "No deals with them yet."
+            "empty": "No deals with them yet: type one above."
           }
         ]
       },
@@ -370,7 +379,7 @@
             ],
             "actions": [
               {
-                "label": "Qualified",
+                "label": "Mark as qualified",
                 "icon": "done",
                 "showIf": "=row.stage == \"\" || row.stage == \"Lead\"",
                 "do": [
@@ -388,7 +397,7 @@
                 ]
               },
               {
-                "label": "Customer",
+                "label": "Mark as customer",
                 "icon": "star",
                 "showIf": "=row.stage == \"Qualified\"",
                 "do": [
@@ -406,7 +415,7 @@
                 ]
               },
               {
-                "label": "Lost",
+                "label": "Mark as lost",
                 "icon": "close",
                 "showIf": "=row.stage != \"Lost\" && row.stage != \"Customer\"",
                 "do": [
@@ -481,7 +490,7 @@
             ],
             "actions": [
               {
-                "label": "Proposal sent",
+                "label": "Mark as proposal sent",
                 "icon": "mail",
                 "showIf": "=row.stage == \"\" || row.stage == \"New\"",
                 "do": [
@@ -499,7 +508,7 @@
                 ]
               },
               {
-                "label": "Won",
+                "label": "Mark as won",
                 "icon": "star",
                 "showIf": "=row.stage == \"Proposal\"",
                 "do": [
@@ -517,7 +526,7 @@
                 ]
               },
               {
-                "label": "Lost",
+                "label": "Mark as lost",
                 "icon": "close",
                 "showIf": "=row.stage == \"New\" || row.stage == \"Proposal\"",
                 "do": [
@@ -556,12 +565,6 @@
           "cents"
         ],
         "formula": "=formatMoney(double(cents))"
-      },
-      "due_group": {
-        "params": [
-          "d"
-        ],
-        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? \"Overdue\" : daysBetween(today(), d) <= 7 ? \"This week\" : \"Later\""
       },
       "due_words": {
         "params": [
@@ -675,7 +678,7 @@
             }
           },
           {
-            "press": "Won",
+            "press": "Mark as won",
             "expect": {
               "saved": [
                 {
@@ -685,6 +688,61 @@
                     "stage": "Won"
                   }
                 }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Each contact says where it comes from, or that it was added here",
+        "given": [
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Ana Ruiz",
+              "comes_from": "Google Contacts: pat@example.com · Work"
+            }
+          },
+          {
+            "table": "contacts",
+            "values": {
+              "name": "Bo Lind"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "screen": "contacts",
+            "expect": {
+              "shows": [
+                "Ana Ruiz",
+                "Google",
+                "Bo Lind"
+              ]
+            }
+          },
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Ana Ruiz"
+            },
+            "expect": {
+              "shows": [
+                "Google Contacts: pat@example.com · Work"
+              ]
+            }
+          },
+          {
+            "screen": "contacts"
+          },
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Bo Lind"
+            },
+            "expect": {
+              "shows": [
+                "Added here"
               ]
             }
           }
