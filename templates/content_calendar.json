@@ -1951,7 +1951,7 @@
           "condition": "=\"brand\" in changed || \"kind\" in changed"
         }
       },
-      "code": "// Posts not yet out take their channel's brand, kind, family and character limit again when the channel's brand or kind\n// changes, or its kind's name, family or limit: the post rule copies them as a post is saved, so lists, filters and bots\n// read them on the post. Each channel's posts are read a page (100) at a time, and those whose copy differs are saved,\n// as many as a run's 200 record calls allow; the next change to the channel or its kind carries on with the rest. A\n// queued post the change no longer lets through (too long now, or a picture its kind doesn't take) keeps its old details\n// until someone edits it, and the run says how many.\nconst CALLS = 200;\nconst P = \"publishing_posts\";\n// The rule's refusals of a queued post that no longer fits its channel.\nconst NO_LONGER_FITS = /^Too long for |needs a picture: add one|takes words only: take/u;\nlet calls = 0;\n\nfunction changedIds(input) {\n  const ids = [];\n  for (const change of (input && input.changes) || []) {\n    const id = String((change.record && change.record.id) || \"\");\n    if (id && !ids.includes(id)) ids.push(id);\n  }\n  return ids.slice(0, 100);\n}\n\nconst list = (table, options) => {\n  calls += 1;\n  return records.list(table, options);\n};\n\n// Every record a read matches, a page (at most 100) at a time.\nasync function everyRecord(table, options) {\n  const found = [];\n  for (let page = 1; ; page += 1) {\n    const rows = await list(table, { ...options, limit: 100, page });\n    found.push(...rows);\n    if (rows.length < 100) return found;\n  }\n}\n\nconst copyOf = (channel, kind) => ({\n  brand: channel.brand ? String(channel.brand) : null,\n  kind: kind ? String(kind.name || \"\") : \"\",\n  family: kind ? String(kind.family || \"\") : \"\",\n  limit: kind && Number(kind.max_characters) > 0 ? Number(kind.max_characters) : null\n});\nconst holds = (post, copy) =>\n  String(post.brand || \"\") === String(copy.brand || \"\") &&\n  String(post.kind || \"\") === copy.kind &&\n  String(post.family || \"\") === copy.family &&\n  (Number(post.limit) > 0 ? Number(post.limit) : null) === copy.limit;\n\n// The channels' posts not yet out saved again with their channel's copy where theirs differs.\nasync function follow(channels) {\n  const kindIds = [...new Set(channels.map((channel) => String(channel.kind || \"\")).filter(Boolean))];\n  const kinds = new Map();\n  for (let start = 0; start < kindIds.length; start += 100) {\n    const rows = await list(\"publishing_kinds\", { where: \"=id in params.ids\", params: { ids: kindIds.slice(start, start + 100) }, limit: 100 });\n    for (const kind of rows) kinds.set(String(kind.id), kind);\n  }\n  let saved = 0;\n  let refused = 0;\n  let unfinished = false;\n  for (const channel of channels) {\n    const copy = copyOf(channel, kinds.get(String(channel.kind || \"\")));\n    for (let page = 1; !unfinished; page += 1) {\n      if (calls >= CALLS) {\n        unfinished = true;\n        break;\n      }\n      const posts = await list(P, { where: \"=channel == params.channel && status != \\\"Posted\\\"\", params: { channel: channel.id }, sort: \"id\", limit: 100, page });\n      for (const post of posts.filter((entry) => !holds(entry, copy))) {\n        if (calls >= CALLS) {\n          unfinished = true;\n          break;\n        }\n        calls += 1;\n        try {\n          await records.update(P, post.id, copy);\n          saved += 1;\n        } catch (error) {\n          if (!NO_LONGER_FITS.test(String((error && error.message) || error))) throw error;\n          refused += 1;\n        }\n      }\n      if (posts.length < 100) break;\n    }\n    if (unfinished) break;\n  }\n  const result = { posts: saved };\n  const notes = [];\n  if (refused) {\n    result.refused = refused;\n    notes.push(refused + (refused === 1 ? \" queued post no longer fits its channel and keeps\" : \" queued posts no longer fit their channel and keep\") + \" its old details until edited.\");\n  }\n  if (unfinished) {\n    result.unfinished = true;\n    notes.push(\"Some posts not yet out keep their channel's old brand or kind: a run saves what its 200 record calls allow, and the next change to the channel or its kind carries on.\");\n  }\n  if (notes.length) {\n    result.note = notes.join(\" \");\n    console.log(result.note);\n  }\n  return result;\n}\n\nasync function main(input) {\n  const ids = changedIds(input);\n  const channels = ids.length ? await list(\"publishing_channels\", { where: \"=id in params.ids\", params: { ids }, limit: 100 }) : [];\n  return follow(channels);\n}\n",
+      "code": "// Posts not yet out take their channel's brand, kind, family and character limit again when the channel's brand or kind\n// changes, or its kind's name, family or limit: the post rule copies them as a post is saved, so lists, filters and bots\n// read them on the post. The channels' posts are read together, 100 channels and a page (100) at a time, and a page's\n// posts whose copy differs are saved in one records.updateMany, as many as a run's 200 record calls allow (each post\n// counts as one); the next change to the channel or its kind carries on with the rest. A queued post the change no\n// longer lets through (too long now, or a picture its kind doesn't take) keeps its old details until someone edits it,\n// and the run says how many.\nconst CALLS = 200;\nconst P = \"publishing_posts\";\n// The rule's refusals of a queued post that no longer fits its channel.\nconst NO_LONGER_FITS = /^Too long for |needs a picture: add one|takes words only: take/u;\nlet calls = 0;\n\nfunction changedIds(input) {\n  const ids = [];\n  for (const change of (input && input.changes) || []) {\n    const id = String((change.record && change.record.id) || \"\");\n    if (id && !ids.includes(id)) ids.push(id);\n  }\n  return ids.slice(0, 100);\n}\n\nconst list = (table, options) => {\n  calls += 1;\n  return records.list(table, options);\n};\n\nconst copyOf = (channel, kind) => ({\n  brand: channel.brand ? String(channel.brand) : null,\n  kind: kind ? String(kind.name || \"\") : \"\",\n  family: kind ? String(kind.family || \"\") : \"\",\n  limit: kind && Number(kind.max_characters) > 0 ? Number(kind.max_characters) : null\n});\nconst holds = (post, copy) =>\n  String(post.brand || \"\") === String(copy.brand || \"\") &&\n  String(post.kind || \"\") === copy.kind &&\n  String(post.family || \"\") === copy.family &&\n  (Number(post.limit) > 0 ? Number(post.limit) : null) === copy.limit;\n\n// The channels' posts not yet out saved again with their channel's copy where theirs differs.\nasync function follow(channels) {\n  const kindIds = [...new Set(channels.map((channel) => String(channel.kind || \"\")).filter(Boolean))];\n  const kinds = new Map();\n  for (let start = 0; start < kindIds.length; start += 100) {\n    const rows = await list(\"publishing_kinds\", { where: \"=id in params.ids\", params: { ids: kindIds.slice(start, start + 100) }, limit: 100 });\n    for (const kind of rows) kinds.set(String(kind.id), kind);\n  }\n  const copies = new Map(channels.map((channel) => [String(channel.id), copyOf(channel, kinds.get(String(channel.kind || \"\")))]));\n  const ids = [...copies.keys()];\n  let saved = 0;\n  let refused = 0;\n  let unfinished = false;\n  const noLongerFits = (error) => NO_LONGER_FITS.test(String((error && error.message) || error));\n  // A page's stale posts saved in one call, all or none; when one no longer fits, each is saved on its own, as the run's\n  // calls allow, so the others still are.\n  async function save(stale) {\n    calls += stale.length;\n    try {\n      await records.updateMany(P, stale.map((post) => ({ id: post.id, values: copies.get(String(post.channel)) })));\n      saved += stale.length;\n      return;\n    } catch (error) {\n      if (!noLongerFits(error)) throw error;\n    }\n    for (const post of stale) {\n      if (calls >= CALLS) {\n        unfinished = true;\n        return;\n      }\n      calls += 1;\n      try {\n        await records.update(P, post.id, copies.get(String(post.channel)));\n        saved += 1;\n      } catch (error) {\n        if (!noLongerFits(error)) throw error;\n        refused += 1;\n      }\n    }\n  }\n  // One read for many channels' posts, not one for each channel: a kind's channels leave the run's calls for saving.\n  for (let start = 0; start < ids.length && !unfinished; start += 100) {\n    for (let page = 1; ; page += 1) {\n      if (calls >= CALLS) {\n        unfinished = true;\n        break;\n      }\n      const posts = await list(P, { where: \"=channel in params.ids && status != \\\"Posted\\\"\", params: { ids: ids.slice(start, start + 100) }, sort: \"id\", limit: 100, page });\n      const stale = posts.filter((post) => !holds(post, copies.get(String(post.channel))));\n      const room = CALLS - calls;\n      if (stale.length > room) unfinished = true;\n      if (stale.length && room > 0) await save(stale.slice(0, room));\n      if (unfinished || posts.length < 100) break;\n    }\n  }\n  const result = { posts: saved };\n  const notes = [];\n  if (refused) {\n    result.refused = refused;\n    notes.push(refused + (refused === 1 ? \" queued post no longer fits its channel and keeps\" : \" queued posts no longer fit their channel and keep\") + \" its old details until edited.\");\n  }\n  if (unfinished) {\n    result.unfinished = true;\n    notes.push(\"Some posts not yet out keep their channel's old brand or kind: a run saves what its 200 record calls allow, and the next change to the channel or its kind carries on.\");\n  }\n  if (notes.length) {\n    result.note = notes.join(\" \");\n    console.log(result.note);\n  }\n  return result;\n}\n\nasync function main(input) {\n  const ids = changedIds(input);\n  const channels = ids.length ? await list(\"publishing_channels\", { where: \"=id in params.ids\", params: { ids }, limit: 100 }) : [];\n  return follow(channels);\n}\n",
       "tests": [
         {
           "name": "a channel's new brand and kind reach its posts not yet out",
@@ -2088,7 +2088,7 @@
           "condition": "=\"name\" in changed || \"family\" in changed || \"max_characters\" in changed"
         }
       },
-      "code": "// Posts not yet out take their channel's brand, kind, family and character limit again when the channel's brand or kind\n// changes, or its kind's name, family or limit: the post rule copies them as a post is saved, so lists, filters and bots\n// read them on the post. Each channel's posts are read a page (100) at a time, and those whose copy differs are saved,\n// as many as a run's 200 record calls allow; the next change to the channel or its kind carries on with the rest. A\n// queued post the change no longer lets through (too long now, or a picture its kind doesn't take) keeps its old details\n// until someone edits it, and the run says how many.\nconst CALLS = 200;\nconst P = \"publishing_posts\";\n// The rule's refusals of a queued post that no longer fits its channel.\nconst NO_LONGER_FITS = /^Too long for |needs a picture: add one|takes words only: take/u;\nlet calls = 0;\n\nfunction changedIds(input) {\n  const ids = [];\n  for (const change of (input && input.changes) || []) {\n    const id = String((change.record && change.record.id) || \"\");\n    if (id && !ids.includes(id)) ids.push(id);\n  }\n  return ids.slice(0, 100);\n}\n\nconst list = (table, options) => {\n  calls += 1;\n  return records.list(table, options);\n};\n\n// Every record a read matches, a page (at most 100) at a time.\nasync function everyRecord(table, options) {\n  const found = [];\n  for (let page = 1; ; page += 1) {\n    const rows = await list(table, { ...options, limit: 100, page });\n    found.push(...rows);\n    if (rows.length < 100) return found;\n  }\n}\n\nconst copyOf = (channel, kind) => ({\n  brand: channel.brand ? String(channel.brand) : null,\n  kind: kind ? String(kind.name || \"\") : \"\",\n  family: kind ? String(kind.family || \"\") : \"\",\n  limit: kind && Number(kind.max_characters) > 0 ? Number(kind.max_characters) : null\n});\nconst holds = (post, copy) =>\n  String(post.brand || \"\") === String(copy.brand || \"\") &&\n  String(post.kind || \"\") === copy.kind &&\n  String(post.family || \"\") === copy.family &&\n  (Number(post.limit) > 0 ? Number(post.limit) : null) === copy.limit;\n\n// The channels' posts not yet out saved again with their channel's copy where theirs differs.\nasync function follow(channels) {\n  const kindIds = [...new Set(channels.map((channel) => String(channel.kind || \"\")).filter(Boolean))];\n  const kinds = new Map();\n  for (let start = 0; start < kindIds.length; start += 100) {\n    const rows = await list(\"publishing_kinds\", { where: \"=id in params.ids\", params: { ids: kindIds.slice(start, start + 100) }, limit: 100 });\n    for (const kind of rows) kinds.set(String(kind.id), kind);\n  }\n  let saved = 0;\n  let refused = 0;\n  let unfinished = false;\n  for (const channel of channels) {\n    const copy = copyOf(channel, kinds.get(String(channel.kind || \"\")));\n    for (let page = 1; !unfinished; page += 1) {\n      if (calls >= CALLS) {\n        unfinished = true;\n        break;\n      }\n      const posts = await list(P, { where: \"=channel == params.channel && status != \\\"Posted\\\"\", params: { channel: channel.id }, sort: \"id\", limit: 100, page });\n      for (const post of posts.filter((entry) => !holds(entry, copy))) {\n        if (calls >= CALLS) {\n          unfinished = true;\n          break;\n        }\n        calls += 1;\n        try {\n          await records.update(P, post.id, copy);\n          saved += 1;\n        } catch (error) {\n          if (!NO_LONGER_FITS.test(String((error && error.message) || error))) throw error;\n          refused += 1;\n        }\n      }\n      if (posts.length < 100) break;\n    }\n    if (unfinished) break;\n  }\n  const result = { posts: saved };\n  const notes = [];\n  if (refused) {\n    result.refused = refused;\n    notes.push(refused + (refused === 1 ? \" queued post no longer fits its channel and keeps\" : \" queued posts no longer fit their channel and keep\") + \" its old details until edited.\");\n  }\n  if (unfinished) {\n    result.unfinished = true;\n    notes.push(\"Some posts not yet out keep their channel's old brand or kind: a run saves what its 200 record calls allow, and the next change to the channel or its kind carries on.\");\n  }\n  if (notes.length) {\n    result.note = notes.join(\" \");\n    console.log(result.note);\n  }\n  return result;\n}\n\nasync function main(input) {\n  const ids = changedIds(input);\n  const channels = ids.length ? await everyRecord(\"publishing_channels\", { where: \"=kind in params.ids\", params: { ids }, sort: \"id\" }) : [];\n  return follow(channels);\n}\n",
+      "code": "// Posts not yet out take their channel's brand, kind, family and character limit again when the channel's brand or kind\n// changes, or its kind's name, family or limit: the post rule copies them as a post is saved, so lists, filters and bots\n// read them on the post. The channels' posts are read together, 100 channels and a page (100) at a time, and a page's\n// posts whose copy differs are saved in one records.updateMany, as many as a run's 200 record calls allow (each post\n// counts as one); the next change to the channel or its kind carries on with the rest. A queued post the change no\n// longer lets through (too long now, or a picture its kind doesn't take) keeps its old details until someone edits it,\n// and the run says how many.\nconst CALLS = 200;\nconst P = \"publishing_posts\";\n// The rule's refusals of a queued post that no longer fits its channel.\nconst NO_LONGER_FITS = /^Too long for |needs a picture: add one|takes words only: take/u;\nlet calls = 0;\n\nfunction changedIds(input) {\n  const ids = [];\n  for (const change of (input && input.changes) || []) {\n    const id = String((change.record && change.record.id) || \"\");\n    if (id && !ids.includes(id)) ids.push(id);\n  }\n  return ids.slice(0, 100);\n}\n\nconst list = (table, options) => {\n  calls += 1;\n  return records.list(table, options);\n};\n\n// Every record a read matches, a page (at most 100) at a time.\nasync function everyRecord(table, options) {\n  const found = [];\n  for (let page = 1; ; page += 1) {\n    const rows = await list(table, { ...options, limit: 100, page });\n    found.push(...rows);\n    if (rows.length < 100) return found;\n  }\n}\n\nconst copyOf = (channel, kind) => ({\n  brand: channel.brand ? String(channel.brand) : null,\n  kind: kind ? String(kind.name || \"\") : \"\",\n  family: kind ? String(kind.family || \"\") : \"\",\n  limit: kind && Number(kind.max_characters) > 0 ? Number(kind.max_characters) : null\n});\nconst holds = (post, copy) =>\n  String(post.brand || \"\") === String(copy.brand || \"\") &&\n  String(post.kind || \"\") === copy.kind &&\n  String(post.family || \"\") === copy.family &&\n  (Number(post.limit) > 0 ? Number(post.limit) : null) === copy.limit;\n\n// The channels' posts not yet out saved again with their channel's copy where theirs differs.\nasync function follow(channels) {\n  const kindIds = [...new Set(channels.map((channel) => String(channel.kind || \"\")).filter(Boolean))];\n  const kinds = new Map();\n  for (let start = 0; start < kindIds.length; start += 100) {\n    const rows = await list(\"publishing_kinds\", { where: \"=id in params.ids\", params: { ids: kindIds.slice(start, start + 100) }, limit: 100 });\n    for (const kind of rows) kinds.set(String(kind.id), kind);\n  }\n  const copies = new Map(channels.map((channel) => [String(channel.id), copyOf(channel, kinds.get(String(channel.kind || \"\")))]));\n  const ids = [...copies.keys()];\n  let saved = 0;\n  let refused = 0;\n  let unfinished = false;\n  const noLongerFits = (error) => NO_LONGER_FITS.test(String((error && error.message) || error));\n  // A page's stale posts saved in one call, all or none; when one no longer fits, each is saved on its own, as the run's\n  // calls allow, so the others still are.\n  async function save(stale) {\n    calls += stale.length;\n    try {\n      await records.updateMany(P, stale.map((post) => ({ id: post.id, values: copies.get(String(post.channel)) })));\n      saved += stale.length;\n      return;\n    } catch (error) {\n      if (!noLongerFits(error)) throw error;\n    }\n    for (const post of stale) {\n      if (calls >= CALLS) {\n        unfinished = true;\n        return;\n      }\n      calls += 1;\n      try {\n        await records.update(P, post.id, copies.get(String(post.channel)));\n        saved += 1;\n      } catch (error) {\n        if (!noLongerFits(error)) throw error;\n        refused += 1;\n      }\n    }\n  }\n  // One read for many channels' posts, not one for each channel: a kind's channels leave the run's calls for saving.\n  for (let start = 0; start < ids.length && !unfinished; start += 100) {\n    for (let page = 1; ; page += 1) {\n      if (calls >= CALLS) {\n        unfinished = true;\n        break;\n      }\n      const posts = await list(P, { where: \"=channel in params.ids && status != \\\"Posted\\\"\", params: { ids: ids.slice(start, start + 100) }, sort: \"id\", limit: 100, page });\n      const stale = posts.filter((post) => !holds(post, copies.get(String(post.channel))));\n      const room = CALLS - calls;\n      if (stale.length > room) unfinished = true;\n      if (stale.length && room > 0) await save(stale.slice(0, room));\n      if (unfinished || posts.length < 100) break;\n    }\n  }\n  const result = { posts: saved };\n  const notes = [];\n  if (refused) {\n    result.refused = refused;\n    notes.push(refused + (refused === 1 ? \" queued post no longer fits its channel and keeps\" : \" queued posts no longer fit their channel and keep\") + \" its old details until edited.\");\n  }\n  if (unfinished) {\n    result.unfinished = true;\n    notes.push(\"Some posts not yet out keep their channel's old brand or kind: a run saves what its 200 record calls allow, and the next change to the channel or its kind carries on.\");\n  }\n  if (notes.length) {\n    result.note = notes.join(\" \");\n    console.log(result.note);\n  }\n  return result;\n}\n\nasync function main(input) {\n  const ids = changedIds(input);\n  const channels = ids.length ? await everyRecord(\"publishing_channels\", { where: \"=kind in params.ids\", params: { ids }, sort: \"id\" }) : [];\n  return follow(channels);\n}\n",
       "tests": [
         {
           "name": "a kind's new limit reaches the posts not yet out of each of its channels",
@@ -3026,7 +3026,7 @@
           "writes": true
         }
       },
-      "code": "// A brand's week in one newsletter issue: what went out on its other channels in the last 7 days (today included),\n// gathered as a Draft on the brand's newsletter channel, each post's headline, channel and live link, for the person or\n// the writing bot to polish; then the new draft opens.\nconst P = \"publishing_posts\";\n\nfunction addDays(day, n) {\n  const date = new Date(day + \"T00:00:00Z\");\n  date.setUTCDate(date.getUTCDate() + n);\n  return date.toISOString().slice(0, 10);\n}\n\n// Every record a read matches, a page (at most 100) at a time: the list is never cut short.\nasync function everyRecord(table, options) {\n  const found = [];\n  for (let page = 1; ; page += 1) {\n    const rows = await records.list(table, { ...options, limit: 100, page });\n    found.push(...rows);\n    if (rows.length < 100) return found;\n  }\n}\n\nasync function main(input) {\n  const brand = await records.get(\"publishing_brands\", String((input && input.brand) || \"\"));\n  if (!brand) return { notify: \"That brand is no longer there.\" };\n  // The brand's first newsletter channel by name that isn't paused, found by the store among its channels of the\n  // newsletter kinds, 100 kinds a read.\n  const newsletters = (await everyRecord(\"publishing_kinds\", { where: '=family == \"Newsletter\"' })).map((kind) => String(kind.id));\n  let channel = null;\n  for (let start = 0; start < newsletters.length; start += 100) {\n    const [found] = await records.list(\"publishing_channels\", { where: \"=brand == params.brand && paused != true && kind in params.kinds\", params: { brand: brand.id, kinds: newsletters.slice(start, start + 100) }, sort: \"name\", limit: 1 });\n    if (found && (!channel || String(found.name) < String(channel.name))) channel = found;\n  }\n  if (!channel) return { notify: `${brand.name} has no newsletter channel yet: add one in Settings, Channels.` };\n  const since = addDays(today(), -6);\n  const posts = await everyRecord(P, { where: '=brand == params.brand && status == \"Posted\" && posted_on >= params.since && family != \"Newsletter\"', params: { brand: brand.id, since }, sort: \"posted_on\", titles: true });\n  if (!posts.length) return { notify: `Nothing from ${brand.name} went out in the last 7 days yet.` };\n  const lines = posts.map((post) => `• ${post.title} (${(post.titles && post.titles.channel) || \"elsewhere\"})${post.live_link ? `\\n  ${post.live_link}` : \"\"}`);\n  const issue = await records.create(P, {\n    channel: channel.id,\n    status: \"Draft\",\n    title: `This week at ${brand.name}`,\n    subtitle: posts.length === 1 ? \"One thing we shared this week, in case you missed it.\" : `${posts.length} things we shared this week, in case you missed them.`,\n    text: `Hello!\\n\\nHere's what we shared this week:\\n\\n${lines.join(\"\\n\")}\\n\\nSee you next week.`\n  });\n  return { notify: `A newsletter draft gathers ${posts.length === 1 ? \"1 post\" : `${posts.length} posts`}`, go: { screen: \"post\", params: { id: String(issue.id) } } };\n}",
+      "code": "// A brand's week in one newsletter issue: what went out on its other channels in the last 7 days (today included),\n// gathered as a Draft on the brand's newsletter channel, each post's headline, channel and live link, for the person or\n// the writing bot to polish; then the new draft opens.\nconst P = \"publishing_posts\";\n\nfunction addDays(day, n) {\n  const date = new Date(day + \"T00:00:00Z\");\n  date.setUTCDate(date.getUTCDate() + n);\n  return date.toISOString().slice(0, 10);\n}\n\n// Every record a read matches, a page (at most 100) at a time: the list is never cut short.\nasync function everyRecord(table, options) {\n  const found = [];\n  for (let page = 1; ; page += 1) {\n    const rows = await records.list(table, { ...options, limit: 100, page });\n    found.push(...rows);\n    if (rows.length < 100) return found;\n  }\n}\n\nasync function main(input) {\n  const brand = await records.get(\"publishing_brands\", String((input && input.brand) || \"\"));\n  if (!brand) return { notify: \"That brand is no longer there.\" };\n  // The brand's first newsletter channel by name that isn't paused, found by the store among its channels of the\n  // newsletter kinds, 100 kinds a read.\n  const newsletters = (await everyRecord(\"publishing_kinds\", { where: '=family == \"Newsletter\"' })).map((kind) => String(kind.id));\n  let channel = null;\n  for (let start = 0; start < newsletters.length; start += 100) {\n    const [found] = await records.list(\"publishing_channels\", { where: \"=brand == params.brand && paused != true && kind in params.kinds\", params: { brand: brand.id, kinds: newsletters.slice(start, start + 100) }, sort: \"name\", limit: 1 });\n    if (found && (!channel || String(found.name) < String(channel.name))) channel = found;\n  }\n  if (!channel) return { notify: `${brand.name} has no newsletter channel yet: add one in Settings, Channels.` };\n  const since = addDays(today(), -6);\n  const posts = await everyRecord(P, { where: '=brand == params.brand && status == \"Posted\" && posted_on >= params.since && family != \"Newsletter\"', params: { brand: brand.id, since }, sort: \"posted_on\", titles: true });\n  if (!posts.length) return { notify: `Nothing from ${brand.name} went out in the last 7 days yet.` };\n  const lines = posts.map((post) => `• ${post.title} (${(post.titles && post.titles.channel) || \"elsewhere\"})${post.live_link ? `\\n  ${post.live_link}` : \"\"}`);\n  const issue = await records.create(P, {\n    channel: channel.id,\n    status: \"Draft\",\n    title: `This week at ${brand.name}`,\n    subtitle: posts.length === 1 ? \"One thing we shared this week, in case you missed it.\" : `${posts.length} things we shared this week, in case you missed them.`,\n    text: `Hello!\\n\\nHere's what we shared this week:\\n\\n${lines.join(\"\\n\")}\\n\\nSee you next week.`\n  });\n  return { notify: `Newsletter drafted from ${posts.length === 1 ? \"1 post\" : `${posts.length} posts`}`, go: { screen: \"post\", params: { id: String(issue.id) } } };\n}",
       "tests": [
         {
           "name": "the brand's last 7 days, gathered into a newsletter draft that opens",
@@ -3143,7 +3143,7 @@
             ]
           },
           "expect": {
-            "notify": "A newsletter draft gathers 2 posts",
+            "notify": "Newsletter drafted from 2 posts",
             "go": {
               "screen": "post",
               "params": {
@@ -3834,7 +3834,7 @@
         },
         {
           "screen": "kinds",
-          "label": "Kinds",
+          "label": "Kinds of channel",
           "icon": "box",
           "settings": true
         }
@@ -3846,15 +3846,26 @@
           "failed": {
             "from": "publishing_posts",
             "where": "=status == \"Failed\"",
-            "sort": "-ideal_at"
+            "groupBy": "status"
+          },
+          "channels": {
+            "from": "publishing_channels",
+            "groupBy": "paused"
           }
         },
         "content": [
           {
             "type": "notice",
             "tone": "danger",
-            "text": "=failed_words(double(size(data.failed)))",
+            "text": "=failed_words(size(data.failed) > 0 ? double(data.failed[0].count) : 0.0)",
             "showIf": "=size(data.failed) > 0"
+          },
+          {
+            "type": "notice",
+            "tone": "primary",
+            "title": "No channels yet",
+            "text": "Posts go out on channels: add your brand, then each channel it posts on, in Settings. Or ask Chorus to set the desk up.",
+            "showIf": "=size(data.channels) == 0"
           },
           {
             "type": "records",
@@ -3866,7 +3877,6 @@
             "title": "=row.title",
             "overline": "=row.channel",
             "image": "=row.kind",
-            "colour": "=family_colour(row.family)",
             "open": "post",
             "supporting": "=when_words(row.ideal_at) + fit_words(row.characters, row.limit)",
             "groupBy": "=row.status == \"Failed\" ? \"Didn't go out\" : when_group(row.ideal_at)",
@@ -3908,7 +3918,7 @@
               "story",
               {
                 "field": "status",
-                "hint": "Draft until it's approved; empty is Queued"
+                "hint": "Leave it empty to queue it now, or pick Draft to approve it later"
               },
               "notes"
             ],
@@ -3931,7 +3941,6 @@
                 "title": "=row.title",
                 "overline": "=row.channel",
                 "image": "=row.kind",
-                "colour": "=family_colour(row.family)",
                 "open": "post",
                 "supporting": "=when_words(row.ideal_at) + fit_words(row.characters, row.limit)",
                 "tick": {
@@ -3975,7 +3984,6 @@
                 "title": "=row.title",
                 "overline": "=row.channel",
                 "image": "=row.kind",
-                "colour": "=family_colour(row.family)",
                 "open": "post",
                 "supporting": "=formatDate(row.posted_at, \"d MMM, HH:mm\")",
                 "add": false,
@@ -4031,7 +4039,7 @@
               "story",
               {
                 "field": "status",
-                "hint": "Draft until it's approved; empty is Queued"
+                "hint": "Leave it empty to queue it now, or pick Draft to approve it later"
               },
               "notes"
             ]
@@ -4082,7 +4090,7 @@
               "story",
               {
                 "field": "status",
-                "hint": "Draft until it's approved; empty is Queued"
+                "hint": "Leave it empty to queue it now, or pick Draft to approve it later"
               },
               "notes"
             ]
@@ -4180,7 +4188,6 @@
             "leading": {
               "avatar": "=row.kind"
             },
-            "colour": "=family_colour(row.family)",
             "trailing": {
               "chip": {
                 "value": "=row.state",
@@ -4254,7 +4261,6 @@
                 "overline": "=row.brand_name",
                 "supporting": "=row.words",
                 "image": "=row.kind",
-                "colour": "=family_colour(row.family)",
                 "chip": {
                   "value": "=row.state",
                   "tone": "=row.tone"
@@ -4372,7 +4378,7 @@
               },
               "tips"
             ],
-            "empty": "No kinds yet: add one for each sort of post, like an X post or a newsletter issue."
+            "empty": "No kinds of channel yet: add one for each sort of post, like an X post or a newsletter issue."
           }
         ]
       },
@@ -4393,22 +4399,23 @@
             "focus": {
               "value": "=row.status == \"Posted\" ? formatDate(row.posted_at, \"d MMM, HH:mm\") : when_words(row.ideal_at)",
               "label": "=row.status == \"Posted\" ? \"Went out\" : (row.status == \"Failed\" || late(row.status, row.ideal_at) ? \"Was due\" : \"Goes out\")",
-              "tone": "=row.status == \"Failed\" || late(row.status, row.ideal_at) ? \"danger\" : \"primary\""
+              "tone": "=late(row.status, row.ideal_at) ? \"danger\" : \"primary\""
             },
             "chips": [
               {
                 "value": "=row.status",
-                "tone": "=status_tone(row.status)"
+                "tone": "=status_tone(row.status)",
+                "showIf": "=row.status != \"Failed\""
               },
               {
                 "value": "=row.kind",
-                "tone": "=family_colour(row.family)",
+                "tone": "neutral",
                 "showIf": "=row.kind != \"\""
               },
               {
                 "value": "=string(int(row.characters)) + \" / \" + string(int(row.limit))",
                 "tone": "=row.over ? \"danger\" : \"success\"",
-                "showIf": "=row.limit > 0.0 && (row.limit <= 3000.0 || row.characters * 2.0 > row.limit)"
+                "showIf": "=count_shown(row.characters, row.limit)"
               }
             ],
             "notices": [
@@ -4485,7 +4492,7 @@
                 ]
               },
               {
-                "label": "Posted",
+                "label": "Mark as posted",
                 "icon": "done",
                 "showIf": "=row.status == \"Queued\" || row.status == \"Typed in\" || row.status == \"Failed\"",
                 "do": [
@@ -4505,7 +4512,7 @@
                 ]
               },
               {
-                "label": "Copy to a channel",
+                "label": "Copy to another channel",
                 "icon": "add",
                 "do": [
                   {
@@ -4536,7 +4543,7 @@
           {
             "type": "dialog",
             "key": "copy",
-            "title": "Copy for another channel",
+            "title": "Copy to another channel",
             "content": [
               {
                 "type": "form",
@@ -4669,7 +4676,6 @@
             "title": "=row.title",
             "overline": "=row.channel",
             "image": "=row.kind",
-            "colour": "=family_colour(row.family)",
             "open": "post",
             "supporting": "=when_words(row.ideal_at) + fit_words(row.characters, row.limit)",
             "chip": {
@@ -4710,7 +4716,7 @@
               },
               {
                 "field": "status",
-                "hint": "Draft until it's approved; empty is Queued"
+                "hint": "Leave it empty to queue it now, or pick Draft to approve it later"
               },
               "notes"
             ],
@@ -4781,7 +4787,7 @@
             ],
             "actions": [
               {
-                "label": "Gather the week",
+                "label": "Draft this week's newsletter",
                 "icon": "mail",
                 "do": [
                   {
@@ -4933,7 +4939,6 @@
             "title": "=row.title",
             "overline": "=row.channel",
             "image": "=row.kind",
-            "colour": "=family_colour(row.family)",
             "open": "post",
             "supporting": "=when_words(row.ideal_at) + fit_words(row.characters, row.limit)",
             "chip": {
@@ -4971,7 +4976,7 @@
               "story",
               {
                 "field": "status",
-                "hint": "Draft until it's approved; empty is Queued"
+                "hint": "Leave it empty to queue it now, or pick Draft to approve it later"
               },
               "notes"
             ],
@@ -4995,7 +5000,7 @@
             "subtitle": "=row.family",
             "focus": {
               "value": "=row.max_characters > 0.0 ? string(int(row.max_characters)) : \"No limit\"",
-              "label": "Characters",
+              "label": "Character limit",
               "tone": "primary"
             },
             "chips": [
@@ -5034,7 +5039,7 @@
       "queue": [
         "What goes out today?",
         "Why didn't this one go out?",
-        "Approve the drafts that fit"
+        "Which drafts are ready to approve?"
       ],
       "board": [
         "Write next week's posts",
@@ -5081,12 +5086,19 @@
         ],
         "formula": "=(status == \"Queued\" || status == \"Typed in\") && t != \"\" && daysBetween(t, today()) > 0"
       },
+      "count_shown": {
+        "params": [
+          "chars",
+          "limit"
+        ],
+        "formula": "=limit > 0.0 && (limit <= 3000.0 || chars * 2.0 > limit)"
+      },
       "fit_words": {
         "params": [
           "chars",
           "limit"
         ],
-        "formula": "=limit > 0.0 && (limit <= 3000.0 || chars * 2.0 > limit) ? \" · \" + string(int(chars)) + \"/\" + string(int(limit)) : \"\""
+        "formula": "=count_shown(chars, limit) ? \" · \" + string(int(chars)) + \"/\" + string(int(limit)) : \"\""
       },
       "family_colour": {
         "params": [
@@ -5098,7 +5110,7 @@
         "params": [
           "status"
         ],
-        "formula": "=status == \"Queued\" ? \"primary\" : (status == \"Typed in\" ? \"purple\" : (status == \"Posted\" ? \"success\" : (status == \"Failed\" ? \"danger\" : \"neutral\")))"
+        "formula": "=(status == \"Queued\" || status == \"Typed in\") ? \"primary\" : (status == \"Posted\" ? \"success\" : (status == \"Failed\" ? \"danger\" : \"neutral\"))"
       },
       "queued_words": {
         "params": [
@@ -5631,7 +5643,7 @@
         ],
         "steps": [
           {
-            "press": "content/3/onOpen",
+            "press": "content/4/onOpen",
             "row": {
               "title": "Winter blend is here"
             },
@@ -5640,7 +5652,7 @@
             }
           },
           {
-            "press": "Posted",
+            "press": "Mark as posted",
             "expect": {
               "saved": [
                 {
@@ -5740,7 +5752,7 @@
         ],
         "steps": [
           {
-            "press": "content/2/do",
+            "press": "content/3/do",
             "row": {
               "label": "Fieldnotes Studio"
             },
@@ -5840,7 +5852,7 @@
         }
       },
       {
-        "name": "Copy to a channel asks which channel, and when",
+        "name": "Copy to another channel asks which channel, and when",
         "today": "2026-06-08",
         "given": [
           {
@@ -5899,7 +5911,7 @@
         ],
         "steps": [
           {
-            "press": "content/3/onOpen",
+            "press": "content/4/onOpen",
             "row": {
               "title": "Winter blend is here"
             },
@@ -5908,11 +5920,11 @@
             }
           },
           {
-            "press": "Copy to a channel",
+            "press": "Copy to another channel",
             "expect": {
               "saved": [],
               "shows": [
-                "Copy for another channel"
+                "Copy to another channel"
               ]
             }
           },
@@ -6255,7 +6267,7 @@
         ]
       },
       {
-        "name": "Gather the week makes a newsletter draft of what a brand posted",
+        "name": "Draft this week's newsletter makes a newsletter draft of what a brand posted",
         "today": "2026-06-10",
         "given": [
           {
@@ -6334,7 +6346,7 @@
             }
           },
           {
-            "press": "Gather the week",
+            "press": "Draft this week's newsletter",
             "expect": {
               "saved": [
                 {
@@ -6346,7 +6358,7 @@
                   }
                 }
               ],
-              "notify": "A newsletter draft gathers 1 post",
+              "notify": "Newsletter drafted from 1 post",
               "screen": "post"
             }
           }

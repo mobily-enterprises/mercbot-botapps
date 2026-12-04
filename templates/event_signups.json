@@ -130,7 +130,7 @@
             "image": "=row.poster",
             "colour": "=status_colour(row.status)",
             "chip": {
-              "value": "=row.status == \"\" ? \"Planned\" : row.status",
+              "value": "=event_status(row.status)",
               "tone": "=status_tone(row.status)"
             },
             "open": "event",
@@ -151,7 +151,7 @@
           {
             "type": "supporting",
             "label": "Past",
-            "narrow": "hidden",
+            "narrow": "below",
             "content": [
               {
                 "type": "records",
@@ -186,8 +186,8 @@
             "supporting": "=row.guests > 0.0 ? \"Plus \" + string(int(row.guests)) : \"\"",
             "image": "=row.name",
             "chip": {
-              "value": "=row.status == \"\" ? \"Going\" : row.status",
-              "tone": "=signup_tone(row.status == \"\" ? \"Going\" : row.status)"
+              "value": "=signup_status(row.status)",
+              "tone": "=signup_tone(signup_status(row.status))"
             },
             "open": "signup",
             "add": false,
@@ -226,7 +226,7 @@
             },
             "chips": [
               {
-                "value": "=row.status == \"\" ? \"Planned\" : row.status",
+                "value": "=event_status(row.status)",
                 "tone": "=status_tone(row.status)"
               }
             ],
@@ -268,7 +268,7 @@
                 ]
               },
               {
-                "label": "Cancel it",
+                "label": "Cancel event",
                 "icon": "close",
                 "showIf": "=row.status == \"Confirmed\"",
                 "do": [
@@ -314,8 +314,8 @@
             "supporting": "=row.guests > 0.0 ? \"Plus \" + string(int(row.guests)) : \"\"",
             "image": "=row.name",
             "chip": {
-              "value": "=row.status == \"\" ? \"Going\" : row.status",
-              "tone": "=signup_tone(row.status == \"\" ? \"Going\" : row.status)"
+              "value": "=signup_status(row.status)",
+              "tone": "=signup_tone(signup_status(row.status))"
             },
             "open": "signup",
             "preset": {
@@ -329,7 +329,7 @@
               "guests",
               "note"
             ],
-            "empty": "Nobody has signed up yet."
+            "empty": "Nobody has signed up yet: share the event's page, or add someone with the button."
           }
         ]
       },
@@ -349,8 +349,8 @@
             "subtitle": "=row.event",
             "chips": [
               {
-                "value": "=row.status == \"\" ? \"Going\" : row.status",
-                "tone": "=signup_tone(row.status == \"\" ? \"Going\" : row.status)"
+                "value": "=signup_status(row.status)",
+                "tone": "=signup_tone(signup_status(row.status))"
               }
             ],
             "fields": [
@@ -376,9 +376,9 @@
             ],
             "actions": [
               {
-                "label": "Going",
+                "label": "Mark as going",
                 "icon": "done",
-                "showIf": "=row.status != \"Going\"",
+                "showIf": "=signup_status(row.status) != \"Going\"",
                 "do": [
                   {
                     "update": {
@@ -394,7 +394,7 @@
                 ]
               },
               {
-                "label": "Waiting list",
+                "label": "Move to the waiting list",
                 "icon": "clock",
                 "showIf": "=row.status != \"Waiting list\"",
                 "do": [
@@ -482,7 +482,7 @@
         "content": [
           {
             "type": "text",
-            "value": "=formatDate(data.event.starts, \"EEEE d MMMM, HH:mm\")",
+            "value": "=formatDate(data.event.starts, \"d MMM, HH:mm\")",
             "size": "body"
           },
           {
@@ -541,7 +541,7 @@
                 "email": {
                   "to": "=record.email",
                   "subject": "=\"You're signed up: \" + data.event.title",
-                  "text": "=\"Thanks, \" + record.name + \". See you on \" + formatDate(data.event.starts, \"d MMMM\") + \".\""
+                  "text": "=\"Thanks, \" + record.name + \". See you on \" + formatDate(data.event.starts, \"d MMM\") + \".\""
                 }
               }
             ]
@@ -609,6 +609,18 @@
           "d"
         ],
         "formula": "=d == \"\" ? \"\" : daysBetween(today(), d) == 0 ? \"Today\" : daysBetween(today(), d) == 1 ? \"Tomorrow\" : daysBetween(today(), d) < 0 ? formatDate(d, \"d MMM yyyy\") : \"In \" + string(daysBetween(today(), d)) + \" days\""
+      },
+      "event_status": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"Planned\" : status"
+      },
+      "signup_status": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"Going\" : status"
       }
     },
     "tests": [

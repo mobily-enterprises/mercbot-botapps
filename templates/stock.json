@@ -66,7 +66,7 @@
             "overline": "=row.sku",
             "supporting": "=row.location",
             "chip": {
-              "value": "=left_words(row.quantity, row.reorder_at)",
+              "value": "=left_words(row.quantity)",
               "tone": "=left_tone(row.quantity, row.reorder_at)"
             },
             "open": "item",
@@ -74,7 +74,7 @@
               "name",
               {
                 "field": "sku",
-                "label": "SKU"
+                "label": "Code"
               },
               "quantity",
               {
@@ -90,7 +90,6 @@
           {
             "type": "supporting",
             "label": "Running low",
-            "narrow": "below",
             "content": [
               {
                 "type": "records",
@@ -104,7 +103,7 @@
                 "title": "=row.name",
                 "supporting": "=row.location",
                 "chip": {
-                  "value": "=left_words(row.quantity, row.reorder_at)",
+                  "value": "=left_words(row.quantity)",
                   "tone": "=left_tone(row.quantity, row.reorder_at)"
                 },
                 "open": "item",
@@ -213,7 +212,7 @@
               "name",
               {
                 "field": "sku",
-                "label": "SKU"
+                "label": "Code"
               },
               "quantity",
               {
@@ -238,8 +237,7 @@
     "formulas": {
       "left_words": {
         "params": [
-          "qty",
-          "at"
+          "qty"
         ],
         "formula": "=string(int(qty)) + \" left\""
       },

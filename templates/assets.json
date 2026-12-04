@@ -124,7 +124,6 @@
             "overline": "=row.asset_tag",
             "supporting": "=row.assigned_to",
             "image": "=row.photo",
-            "colour": "=kind_colour(row.kind)",
             "chip": {
               "value": "=row.status",
               "tone": "=status_tone(row.status)"
@@ -163,7 +162,7 @@
           },
           {
             "type": "supporting",
-            "label": "Warranty ending",
+            "label": "Warranty ending and retired",
             "narrow": "below",
             "content": [
               {
@@ -178,7 +177,6 @@
                 "title": "=row.name",
                 "supporting": "=row.assigned_to",
                 "image": "=row.photo",
-                "colour": "=kind_colour(row.kind)",
                 "chip": {
                   "value": "=due_words(row.warranty_until)",
                   "tone": "warning"
@@ -186,6 +184,23 @@
                 "open": "asset",
                 "add": false,
                 "empty": "No warranty ends in the next three months."
+              },
+              {
+                "type": "records",
+                "kind": "list",
+                "from": "assets",
+                "where": "=status == \"Retired\"",
+                "sort": "name",
+                "label": "Retired",
+                "icon": "box",
+                "name": "asset",
+                "title": "=row.name",
+                "overline": "=row.asset_tag",
+                "supporting": "=row.assigned_to",
+                "image": "=row.photo",
+                "open": "asset",
+                "add": false,
+                "empty": "Nothing retired: an asset you retire waits here, in case it comes back."
               }
             ]
           }
@@ -296,7 +311,7 @@
             ],
             "actions": [
               {
-                "label": "Being repaired",
+                "label": "Send for repair",
                 "icon": "alert",
                 "showIf": "=row.status == \"\" || row.status == \"In use\" || row.status == \"In storage\"",
                 "do": [
@@ -316,7 +331,7 @@
               {
                 "label": "Back in use",
                 "icon": "done",
-                "showIf": "=row.status == \"Being repaired\" || row.status == \"In storage\"",
+                "showIf": "=row.status == \"Being repaired\" || row.status == \"In storage\" || row.status == \"Retired\"",
                 "do": [
                   {
                     "update": {
@@ -345,7 +360,7 @@
                     }
                   },
                   {
-                    "notify": "Retired."
+                    "notify": "Retired: it's under Retired now, and Back in use brings it back."
                   }
                 ]
               }
@@ -389,23 +404,11 @@
       ]
     },
     "formulas": {
-      "due_group": {
-        "params": [
-          "d"
-        ],
-        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? \"Past\" : daysBetween(today(), d) <= 7 ? \"This week\" : \"Later\""
-      },
       "due_words": {
         "params": [
           "d"
         ],
         "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? string(daysBetween(d, today())) + (daysBetween(d, today()) == 1 ? \" day ago\" : \" days ago\") : daysBetween(today(), d) == 0 ? \"Today\" : daysBetween(today(), d) == 1 ? \"Tomorrow\" : \"In \" + string(daysBetween(today(), d)) + \" days\""
-      },
-      "due_tone": {
-        "params": [
-          "d"
-        ],
-        "formula": "=d == \"\" ? \"neutral\" : daysBetween(d, today()) > 0 ? \"neutral\" : daysBetween(today(), d) <= 1 ? \"warning\" : daysBetween(today(), d) <= 7 ? \"primary\" : \"neutral\""
       },
       "kind_colour": {
         "params": [
@@ -417,7 +420,7 @@
         "params": [
           "status"
         ],
-        "formula": "=status == \"In use\" ? \"success\" : status == \"In storage\" ? \"neutral\" : status == \"Being repaired\" ? \"warning\" : status == \"Retired\" ? \"neutral\" : \"neutral\""
+        "formula": "=status == \"In use\" ? \"success\" : status == \"Being repaired\" ? \"warning\" : \"neutral\""
       }
     },
     "tests": [
@@ -478,7 +481,7 @@
             }
           },
           {
-            "press": "Being repaired",
+            "press": "Send for repair",
             "expect": {
               "saved": [
                 {
@@ -486,6 +489,53 @@
                   "action": "update",
                   "values": {
                     "status": "Being repaired"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A retired asset waits under Retired, and Back in use brings it back",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "assets",
+            "values": {
+              "name": "Old printer",
+              "kind": "Other",
+              "status": "Retired"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Retired",
+                "Old printer"
+              ]
+            }
+          },
+          {
+            "press": "content/2/content/3/onOpen",
+            "row": {
+              "name": "Old printer"
+            },
+            "expect": {
+              "screen": "asset"
+            }
+          },
+          {
+            "press": "Back in use",
+            "expect": {
+              "saved": [
+                {
+                  "table": "assets",
+                  "action": "update",
+                  "values": {
+                    "status": "In use"
                   }
                 }
               ]

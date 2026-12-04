@@ -134,12 +134,11 @@
               "screenshot"
             ],
             "search": "Find a ticket",
-            "empty": "Nothing open: everything's working."
+            "empty": "Nothing open: add a ticket with the button when something needs fixing."
           },
           {
             "type": "supporting",
             "label": "Mine",
-            "narrow": "below",
             "content": [
               {
                 "type": "records",
@@ -273,7 +272,7 @@
                 ]
               },
               {
-                "label": "Waiting",
+                "label": "Mark as waiting",
                 "icon": "clock",
                 "showIf": "=row.status == \"In progress\"",
                 "do": [
@@ -291,7 +290,7 @@
                 ]
               },
               {
-                "label": "Resolved",
+                "label": "Mark as resolved",
                 "icon": "done",
                 "showIf": "=row.status != \"Resolved\"",
                 "do": [
@@ -399,7 +398,7 @@
             }
           },
           {
-            "press": "Resolved",
+            "press": "Mark as resolved",
             "expect": {
               "saved": [
                 {

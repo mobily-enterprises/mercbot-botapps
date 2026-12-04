@@ -3,7 +3,7 @@
   "name": "To-dos",
   "icon": "check",
   "glyph": "checklist",
-  "color": "#14C16F",
+  "color": "#0B7A5B",
   "audiences": [
     "corporate",
     "business",
@@ -98,13 +98,16 @@
             },
             "open": "task",
             "preset": {
-              "status": "To do"
+              "status": "To do",
+              "assignee": "=me.id",
+              "priority": "Normal"
             },
             "fields": [
               "title",
               {
                 "field": "todo_list",
-                "label": "List"
+                "label": "List",
+                "remember": true
               },
               {
                 "field": "assignee",
@@ -211,7 +214,7 @@
           {
             "type": "supporting",
             "label": "Archived",
-            "narrow": "hidden",
+            "narrow": "below",
             "content": [
               {
                 "type": "records",
@@ -334,7 +337,9 @@
             "open": "task",
             "preset": {
               "todo_list": "=params.id",
-              "status": "To do"
+              "status": "To do",
+              "assignee": "=me.id",
+              "priority": "Normal"
             },
             "fields": [
               "title",
@@ -349,7 +354,7 @@
               },
               "notes"
             ],
-            "empty": "Nothing to do on this list."
+            "empty": "Nothing to do on this list: add a to-do with the button."
           },
           {
             "type": "records",
@@ -475,7 +480,7 @@
                 "showIf": "=row.status == \"\" || row.status == \"To do\""
               },
               {
-                "label": "Done",
+                "label": "Mark as done",
                 "icon": "done",
                 "do": [
                   {
@@ -488,7 +493,7 @@
                     }
                   },
                   {
-                    "notify": "Done."
+                    "notify": "Marked as done."
                   }
                 ],
                 "showIf": "=row.status != \"Done\""
@@ -848,7 +853,7 @@
             }
           },
           {
-            "press": "Done",
+            "press": "Mark as done",
             "expect": {
               "saved": [
                 {
@@ -886,7 +891,7 @@
               "screen": "todo_list",
               "shows": [
                 "Garden",
-                "Nothing to do on this list."
+                "Nothing to do on this list: add a to-do with the button."
               ]
             }
           },
@@ -1026,6 +1031,5 @@
         "done_on": "2026-11-26T15:00:00.000Z"
       }
     ]
-  },
-  "upgrades": []
+  }
 }

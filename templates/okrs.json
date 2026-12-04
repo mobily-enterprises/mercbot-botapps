@@ -138,17 +138,12 @@
             "kind": "list",
             "from": "objectives",
             "sort": "title",
-            "name": "objective",
+            "name": "goal",
             "title": "=row.title",
             "overline": "=row.quarter != \"\" ? row.quarter + (row.year > 0.0 ? \" \" + string(int(row.year)) : \"\") : \"\"",
             "supporting": "=row.department",
-            "groupBy": "=row.status == \"\" ? \"On track\" : row.status",
+            "groupBy": "=goal_status(row.status)",
             "image": "=row.title",
-            "colour": "=status_colour(row.status == \"\" ? \"On track\" : row.status)",
-            "chip": {
-              "value": "=row.status == \"\" ? \"On track\" : row.status",
-              "tone": "=status_tone(row.status == \"\" ? \"On track\" : row.status)"
-            },
             "open": "objective",
             "preset": {
               "status": "On track"
@@ -223,11 +218,11 @@
           {
             "type": "record",
             "from": "objectives",
-            "name": "objective",
+            "name": "goal",
             "title": "=row.title",
             "subtitle": "=row.department",
             "focus": {
-              "value": "=row.status == \"\" ? \"On track\" : row.status",
+              "value": "=goal_status(row.status)",
               "label": "=row.quarter != \"\" ? row.quarter + (row.year > 0.0 ? \" \" + string(int(row.year)) : \"\") : \"Status\"",
               "tone": "=row.status == \"Off track\" ? \"danger\" : \"primary\""
             },
@@ -244,7 +239,7 @@
             ],
             "actions": [
               {
-                "label": "On track",
+                "label": "Mark as on track",
                 "icon": "done",
                 "showIf": "=row.status != \"On track\" && row.status != \"Done\"",
                 "do": [
@@ -257,12 +252,12 @@
                     }
                   },
                   {
-                    "notify": "On track."
+                    "notify": "Marked as on track."
                   }
                 ]
               },
               {
-                "label": "At risk",
+                "label": "Mark as at risk",
                 "icon": "alert",
                 "showIf": "=row.status == \"\" || row.status == \"On track\"",
                 "do": [
@@ -275,12 +270,12 @@
                     }
                   },
                   {
-                    "notify": "Marked at risk."
+                    "notify": "Marked as at risk."
                   }
                 ]
               },
               {
-                "label": "Done",
+                "label": "Mark as done",
                 "icon": "check",
                 "showIf": "=row.status != \"Done\"",
                 "do": [
@@ -352,18 +347,6 @@
       ]
     },
     "formulas": {
-      "status_colour": {
-        "params": [
-          "status"
-        ],
-        "formula": "=status == \"On track\" ? \"green\" : status == \"At risk\" ? \"amber\" : status == \"Off track\" ? \"red\" : status == \"Done\" ? \"blue\" : \"grey\""
-      },
-      "status_tone": {
-        "params": [
-          "status"
-        ],
-        "formula": "=status == \"On track\" ? \"success\" : status == \"At risk\" ? \"warning\" : status == \"Off track\" ? \"danger\" : status == \"Done\" ? \"primary\" : \"neutral\""
-      },
       "pct": {
         "params": [
           "p"
@@ -383,6 +366,12 @@
           "unit"
         ],
         "formula": "=string(current + 0.0) + \" of \" + string(target + 0.0) + (unit != \"\" ? \" \" + unit : \"\")"
+      },
+      "goal_status": {
+        "params": [
+          "status"
+        ],
+        "formula": "=status == \"\" ? \"On track\" : status"
       }
     },
     "tests": [

@@ -8,7 +8,7 @@
     "corporate",
     "business"
   ],
-  "description": "A public form anyone can send, and a list of what came in. Make it public from its details.",
+  "description": "A get-in-touch form and a list of what came in. Visitors can send it where a copy of Mercbot serves public apps.",
   "bot": "website-enquiries",
   "tables": [
     {
@@ -26,7 +26,7 @@
         },
         {
           "key": "message",
-          "type": "text",
+          "type": "longtext",
           "required": true
         },
         {
@@ -102,7 +102,7 @@
           {
             "type": "supporting",
             "label": "Answered",
-            "narrow": "hidden",
+            "narrow": "below",
             "content": [
               {
                 "type": "records",
@@ -158,7 +158,7 @@
             ],
             "actions": [
               {
-                "label": "Answered",
+                "label": "Mark as answered",
                 "icon": "done",
                 "showIf": "=row.status != \"Answered\"",
                 "do": [
@@ -171,12 +171,12 @@
                     }
                   },
                   {
-                    "notify": "Marked answered."
+                    "notify": "Marked as answered."
                   }
                 ]
               },
               {
-                "label": "Not answered",
+                "label": "Mark as new",
                 "icon": "back",
                 "showIf": "=row.status == \"Answered\"",
                 "do": [
@@ -189,7 +189,7 @@
                     }
                   },
                   {
-                    "notify": "Back to new."
+                    "notify": "Marked as new."
                   }
                 ]
               }
@@ -252,8 +252,24 @@
         "content": [
           {
             "type": "text",
-            "value": "Thanks, we'll get back to you soon.",
+            "value": "Thanks, your message is in.",
             "size": "title"
+          },
+          {
+            "type": "text",
+            "value": "We'll reply to the email address you gave.",
+            "size": "body"
+          },
+          {
+            "type": "button",
+            "label": "Send another message",
+            "do": [
+              {
+                "go": {
+                  "screen": "contact"
+                }
+              }
+            ]
           }
         ],
         "title": "Thanks",
@@ -309,7 +325,7 @@
             }
           },
           {
-            "press": "Answered",
+            "press": "Mark as answered",
             "expect": {
               "saved": [
                 {

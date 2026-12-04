@@ -236,11 +236,6 @@
           "icon": "document"
         },
         {
-          "screen": "all",
-          "label": "All",
-          "icon": "notes"
-        },
-        {
           "screen": "summary",
           "label": "Summary",
           "icon": "chart"
@@ -251,37 +246,72 @@
       "invoices": {
         "content": [
           {
-            "type": "records",
-            "kind": "list",
-            "from": "invoices",
-            "where": "=status == \"Sent\"",
-            "sort": "due",
-            "name": "invoice",
-            "title": "=row.customer",
-            "overline": "=row.number",
-            "supporting": "=money(row.total)",
-            "groupBy": "=row.overdue ? \"Overdue\" : \"Waiting to be paid\"",
-            "image": "=row.customer",
-            "colour": "=row.overdue ? \"red\" : \"blue\"",
-            "chip": {
-              "value": "=due_words(row.due)",
-              "tone": "=due_tone(row.due)"
-            },
-            "open": "invoice",
-            "preset": {
-              "status": "Draft",
-              "issued": "=today()"
-            },
-            "fields": [
-              "number",
-              "customer",
-              "contact",
-              "issued",
-              "due",
-              "notes",
-              "document"
-            ],
-            "empty": "Nothing waiting to be paid: an invoice shows here once it's sent."
+            "type": "tabs",
+            "tabs": [
+              {
+                "title": "To be paid",
+                "content": [
+                  {
+                    "type": "records",
+                    "kind": "list",
+                    "from": "invoices",
+                    "where": "=status == \"Sent\"",
+                    "sort": "due",
+                    "name": "invoice",
+                    "title": "=row.number",
+                    "overline": "=row.customer",
+                    "supporting": "=money(row.total)",
+                    "groupBy": "=row.overdue ? \"Overdue\" : \"Waiting to be paid\"",
+                    "image": "=row.customer",
+                    "chip": {
+                      "value": "=due_words(row.due)",
+                      "tone": "=due_tone(row.due)"
+                    },
+                    "open": "invoice",
+                    "preset": {
+                      "status": "Draft",
+                      "issued": "=today()",
+                      "due": "=addDays(today(), 30)"
+                    },
+                    "fields": [
+                      "number",
+                      "customer",
+                      "contact",
+                      "issued",
+                      "due",
+                      "notes",
+                      "document"
+                    ],
+                    "empty": "Nothing waiting to be paid: an invoice shows here once it's sent."
+                  }
+                ]
+              },
+              {
+                "title": "All invoices",
+                "content": [
+                  {
+                    "type": "records",
+                    "kind": "list",
+                    "from": "invoices",
+                    "sort": "-issued",
+                    "name": "invoice",
+                    "title": "=row.number",
+                    "overline": "=row.customer",
+                    "supporting": "=money(row.total) + \" · \" + formatDate(row.issued, \"d MMM yyyy\")",
+                    "image": "=row.customer",
+                    "colour": "=invoice_colour(status_of(row.status))",
+                    "chip": {
+                      "value": "=status_of(row.status)",
+                      "tone": "=invoice_tone(status_of(row.status))"
+                    },
+                    "open": "invoice",
+                    "add": false,
+                    "search": "Find an invoice",
+                    "empty": "No invoices yet: add one with the button."
+                  }
+                ]
+              }
+            ]
           },
           {
             "type": "supporting",
@@ -297,40 +327,16 @@
                 "label": "Drafts",
                 "icon": "edit",
                 "name": "invoice",
-                "title": "=row.customer",
-                "overline": "=row.number",
+                "title": "=row.number",
+                "overline": "=row.customer",
                 "supporting": "=money(row.total)",
                 "image": "=row.customer",
                 "colour": "grey",
                 "open": "invoice",
                 "add": false,
-                "empty": "No drafts: every invoice is sent."
+                "empty": "No drafts: a new invoice waits here until you mark it as sent."
               }
             ]
-          }
-        ]
-      },
-      "all": {
-        "content": [
-          {
-            "type": "records",
-            "kind": "list",
-            "from": "invoices",
-            "sort": "-issued",
-            "name": "invoice",
-            "title": "=row.number",
-            "overline": "=row.customer",
-            "supporting": "=money(row.total) + \" · \" + formatDate(row.issued, \"d MMM yyyy\")",
-            "image": "=row.customer",
-            "colour": "=invoice_colour(invoice_status(row.status))",
-            "chip": {
-              "value": "=invoice_status(row.status)",
-              "tone": "=invoice_tone(invoice_status(row.status))"
-            },
-            "open": "invoice",
-            "add": false,
-            "search": "Find an invoice",
-            "empty": "No invoices yet: add one on Invoices."
           }
         ]
       },
@@ -356,25 +362,25 @@
             "subtitle": "=row.customer",
             "focus": {
               "value": "=money(row.total)",
-              "label": "=invoice_status(row.status) == \"Paid\" ? \"Paid\" : \"Total\"",
-              "tone": "=row.overdue ? \"danger\" : \"primary\""
+              "label": "=status_of(row.status) == \"Paid\" ? \"Paid\" : \"Total\"",
+              "tone": "primary"
             },
             "chips": [
               {
-                "value": "=invoice_status(row.status)",
-                "tone": "=invoice_tone(invoice_status(row.status))"
+                "value": "=status_of(row.status)",
+                "tone": "=invoice_tone(status_of(row.status))"
               },
               {
                 "value": "=due_words(row.due)",
                 "tone": "=due_tone(row.due)",
-                "showIf": "=row.status == \"Sent\""
+                "showIf": "=row.status == \"Sent\" && row.overdue != true"
               }
             ],
             "notices": [
               {
                 "tone": "danger",
                 "title": "Overdue",
-                "text": "=\"It was due \" + formatDate(row.due, \"d MMM\") + \": chase it, or mark it paid once it is.\"",
+                "text": "=\"It was due \" + formatDate(row.due, \"d MMM\") + \": chase it, or mark it as paid once it is.\"",
                 "showIf": "=row.overdue == true"
               }
             ],
@@ -418,7 +424,7 @@
               {
                 "label": "Mark as sent",
                 "icon": "mail",
-                "showIf": "=invoice_status(row.status) == \"Draft\"",
+                "showIf": "=status_of(row.status) == \"Draft\"",
                 "do": [
                   {
                     "update": {
@@ -453,9 +459,9 @@
                 ]
               },
               {
-                "label": "Cancel it",
+                "label": "Cancel invoice",
                 "icon": "close",
-                "showIf": "=invoice_status(row.status) == \"Draft\" || row.status == \"Sent\"",
+                "showIf": "=status_of(row.status) == \"Draft\" || row.status == \"Sent\"",
                 "do": [
                   {
                     "update": {
@@ -466,7 +472,7 @@
                     }
                   },
                   {
-                    "notify": "Cancelled."
+                    "notify": "Invoice cancelled."
                   }
                 ]
               }
@@ -528,15 +534,16 @@
             "overline": "=row.number",
             "supporting": "=money(row.total)",
             "image": "=row.title",
-            "colour": "=quote_colour(quote_status(row.status))",
+            "colour": "=quote_colour(status_of(row.status))",
             "chip": {
-              "value": "=quote_status(row.status)",
-              "tone": "=quote_tone(quote_status(row.status))"
+              "value": "=status_of(row.status)",
+              "tone": "=quote_tone(status_of(row.status))"
             },
             "open": "quote",
             "preset": {
               "status": "Draft",
-              "issued": "=today()"
+              "issued": "=today()",
+              "valid_until": "=addDays(today(), 30)"
             },
             "fields": [
               "number",
@@ -586,14 +593,14 @@
             },
             "chips": [
               {
-                "value": "=quote_status(row.status)",
-                "tone": "=quote_tone(quote_status(row.status))"
+                "value": "=status_of(row.status)",
+                "tone": "=quote_tone(status_of(row.status))"
               }
             ],
             "notices": [
               {
                 "tone": "warning",
-                "text": "=\"It was valid until \" + formatDate(row.valid_until, \"d MMM\") + \": mark it expired, or send a new one.\"",
+                "text": "=\"It was valid until \" + formatDate(row.valid_until, \"d MMM\") + \": edit it to mark it expired, or send a new one.\"",
                 "showIf": "=row.status == \"Sent\" && row.valid_until != \"\" && row.valid_until < today()"
               },
               {
@@ -642,7 +649,7 @@
               {
                 "label": "Mark as sent",
                 "icon": "mail",
-                "showIf": "=quote_status(row.status) == \"Draft\"",
+                "showIf": "=status_of(row.status) == \"Draft\"",
                 "do": [
                   {
                     "update": {
@@ -658,7 +665,7 @@
                 ]
               },
               {
-                "label": "Accepted",
+                "label": "Mark as accepted",
                 "icon": "done",
                 "showIf": "=row.status == \"Sent\"",
                 "do": [
@@ -671,7 +678,7 @@
                     }
                   },
                   {
-                    "notify": "Marked accepted."
+                    "notify": "Marked as accepted."
                   }
                 ]
               },
@@ -816,7 +823,7 @@
         ],
         "formula": "=due == \"\" ? \"neutral\" : daysBetween(due, today()) > 0 ? \"danger\" : daysBetween(today(), due) <= 3 ? \"warning\" : \"neutral\""
       },
-      "invoice_status": {
+      "status_of": {
         "params": [
           "status"
         ],
@@ -833,12 +840,6 @@
           "status"
         ],
         "formula": "=status == \"Paid\" ? \"green\" : status == \"Sent\" ? \"blue\" : status == \"Cancelled\" ? \"red\" : \"grey\""
-      },
-      "quote_status": {
-        "params": [
-          "status"
-        ],
-        "formula": "=status == \"\" ? \"Draft\" : status"
       },
       "quote_tone": {
         "params": [
@@ -923,7 +924,7 @@
         ],
         "steps": [
           {
-            "press": "content/0/onOpen",
+            "press": "content/0/tabs/0/content/0/onOpen",
             "row": {
               "number": "INV-1041"
             },
@@ -1038,14 +1039,13 @@
         ]
       },
       {
-        "name": "With no invoices yet, All says where to add one",
+        "name": "With no invoices yet, All invoices says how to add one",
         "today": "2026-06-08",
         "steps": [
           {
-            "screen": "all",
             "expect": {
               "shows": [
-                "No invoices yet: add one on Invoices."
+                "No invoices yet: add one with the button."
               ]
             }
           }
@@ -1249,7 +1249,7 @@
       "kind": "action",
       "summary": "Makes an accepted quote's invoice: a draft with the next number, due in 30 days, and the quote's lines.",
       "settings": {},
-      "code": "// An accepted quote's invoice: a draft with the next number, for the same customer, due in 30 days, with the quote's lines.\n// The quote keeps its invoice (a link no two quotes share), so it's invoiced once.\nasync function main(input) {\n  const quote = await records.get(\"quotes\", String((input && input.quote) || \"\"));\n  if (!quote) return { notify: \"That quote is no longer there.\" };\n  if (quote.status !== \"Accepted\") return { notify: \"Only an accepted quote becomes an invoice.\" };\n  if (quote.invoice) {\n    const invoiced = await records.get(\"invoices\", String(quote.invoice));\n    return { notify: invoiced ? \"This quote is already invoiced, as \" + invoiced.number + \".\" : \"This quote is already invoiced.\" };\n  }\n  // A button's run makes at most 50 record calls: reading the quote, its lines and the invoices, making the invoice and\n  // linking the quote to it leave room for 45 lines, so a longer quote is refused before anything is made, never half\n  // invoiced.\n  const lines = await records.list(\"quote_lines\", { where: \"=quote == params.quote\", params: { quote: quote.id }, limit: 46 });\n  if (lines.length > 45) return { notify: \"This quote has more than 45 lines, too many to make its invoice at once. Make the invoice by hand.\" };\n  // The next number follows the highest among the newest page of invoices (the store can't take the highest of a number\n  // inside a text); the number is unique, so a clash is refused, never saved twice.\n  const invoices = await records.list(\"invoices\", { sort: \"-issued\" });\n  const last = invoices.reduce((most, row) => Math.max(most, Number((/(\\d+)\\D*$/u.exec(String(row.number || \"\")) || [])[1] || 0)), 1000);\n  const issued = today();\n  const due = new Date(issued + \"T00:00:00Z\");\n  due.setUTCDate(due.getUTCDate() + 30);\n  const invoice = await records.create(\"invoices\", { number: \"INV-\" + (last + 1), customer: quote.customer || null, contact: quote.contact || null, issued, due: due.toISOString().slice(0, 10), status: \"Draft\", notes: \"From quote \" + quote.number + \": \" + quote.title });\n  for (const line of lines) await records.create(\"invoice_lines\", { invoice: invoice.id, item: line.item, quantity: line.quantity, unit_price: line.unit_price });\n  await records.update(\"quotes\", quote.id, { invoice: invoice.id });\n  return { go: { screen: \"invoice\", params: { id: invoice.id } } };\n}\n",
+      "code": "// An accepted quote's invoice: a draft with the next number, for the same customer, due in 30 days, with the quote's lines.\n// The quote keeps its invoice (a link no two quotes share), so it's invoiced once.\nasync function main(input) {\n  const quote = await records.get(\"quotes\", String((input && input.quote) || \"\"));\n  if (!quote) return { notify: \"That quote is no longer there.\" };\n  if (quote.status !== \"Accepted\") return { notify: \"Only an accepted quote becomes an invoice.\" };\n  if (quote.invoice) {\n    const invoiced = await records.get(\"invoices\", String(quote.invoice));\n    return { notify: invoiced ? \"This quote is already invoiced, as \" + invoiced.number + \".\" : \"This quote is already invoiced.\" };\n  }\n  // A button's run makes at most 50 record calls: reading the quote, its lines and the invoices, making the invoice and\n  // linking the quote to it leave room for 45 lines, so a longer quote is refused before anything is made, never half\n  // invoiced.\n  const lines = await records.list(\"quote_lines\", { where: \"=quote == params.quote\", params: { quote: quote.id }, limit: 46 });\n  if (lines.length > 45) return { notify: \"This quote has more than 45 lines, too many to make its invoice at once. Make the invoice by hand.\" };\n  // The next number follows the highest among the newest page of invoices (the store can't take the highest of a number\n  // inside a text); the number is unique, so a clash is refused, never saved twice.\n  const invoices = await records.list(\"invoices\", { sort: \"-issued\" });\n  const last = invoices.reduce((most, row) => Math.max(most, Number((/(\\d+)\\D*$/u.exec(String(row.number || \"\")) || [])[1] || 0)), 1000);\n  const issued = today();\n  const due = new Date(issued + \"T00:00:00Z\");\n  due.setUTCDate(due.getUTCDate() + 30);\n  const invoice = await records.create(\"invoices\", { number: \"INV-\" + (last + 1), customer: quote.customer || null, contact: quote.contact || null, issued, due: due.toISOString().slice(0, 10), status: \"Draft\", notes: \"From quote \" + quote.number + \": \" + quote.title });\n  // Its lines in one call (each still counts as a record call).\n  if (lines.length) await records.createMany(\"invoice_lines\", lines.map((line) => ({ invoice: invoice.id, item: line.item, quantity: line.quantity, unit_price: line.unit_price })));\n  await records.update(\"quotes\", quote.id, { invoice: invoice.id });\n  return { notify: \"Made \" + invoice.number + \" from this quote, as a draft: check it, then mark it as sent.\", go: { screen: \"invoice\", params: { id: invoice.id } } };\n}\n",
       "tests": [
         {
           "name": "an accepted quote becomes a draft invoice with its lines",
@@ -1283,6 +1283,7 @@
             ]
           },
           "expect": {
+            "notify": "Made INV-1042 from this quote, as a draft: check it, then mark it as sent.",
             "go": {
               "screen": "invoice",
               "params": {

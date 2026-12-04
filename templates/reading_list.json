@@ -103,11 +103,10 @@
             "colour": "teal",
             "chip": {
               "value": "Reading",
-              "tone": "teal"
+              "tone": "primary"
             },
             "open": "book",
             "add": false,
-            "search": "Find a book",
             "empty": "Nothing on the go: start one from Want to read below."
           },
           {
@@ -140,6 +139,7 @@
               "cover",
               "notes"
             ],
+            "search": "Find a book",
             "empty": "Nothing waiting: add the next book you'd like to read."
           },
           {
@@ -279,7 +279,7 @@
                 ]
               },
               {
-                "label": "Finished",
+                "label": "Mark as finished",
                 "icon": "done",
                 "showIf": "=row.status == \"Reading\"",
                 "do": [
@@ -345,24 +345,6 @@
       ]
     },
     "formulas": {
-      "shelf_group": {
-        "params": [
-          "status"
-        ],
-        "formula": "=status == \"Reading\" ? \"Reading now\" : status == \"Want to read\" ? \"Want to read\" : status == \"Finished\" ? \"Finished\" : status == \"Gave up\" ? \"Put down\" : \"Want to read\""
-      },
-      "status_colour": {
-        "params": [
-          "status"
-        ],
-        "formula": "=status == \"Reading\" ? \"teal\" : status == \"Finished\" ? \"green\" : status == \"Gave up\" ? \"grey\" : \"purple\""
-      },
-      "status_tone": {
-        "params": [
-          "status"
-        ],
-        "formula": "=status == \"Reading\" ? \"teal\" : status == \"Finished\" ? \"success\" : status == \"Gave up\" ? \"neutral\" : \"purple\""
-      },
       "stars": {
         "params": [
           "rating"

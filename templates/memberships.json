@@ -117,7 +117,8 @@
               "phone",
               {
                 "field": "member_number",
-                "label": "Member number"
+                "label": "Member number",
+                "hint": "Like M-0042"
               },
               "plan",
               "joined",
@@ -130,7 +131,6 @@
           {
             "type": "supporting",
             "label": "Renewing soon",
-            "narrow": "below",
             "content": [
               {
                 "type": "records",
@@ -245,7 +245,7 @@
             ],
             "actions": [
               {
-                "label": "Renewed",
+                "label": "Renew",
                 "icon": "done",
                 "showIf": "=row.status == \"Active\" || row.status == \"Lapsed\"",
                 "do": [
@@ -264,7 +264,7 @@
                 ]
               },
               {
-                "label": "Lapsed",
+                "label": "Mark as lapsed",
                 "icon": "alert",
                 "showIf": "=row.status == \"Active\"",
                 "do": [
@@ -277,12 +277,12 @@
                     }
                   },
                   {
-                    "notify": "Marked lapsed."
+                    "notify": "Marked as lapsed."
                   }
                 ]
               },
               {
-                "label": "Cancelled",
+                "label": "Mark as cancelled",
                 "icon": "close",
                 "showIf": "=row.status == \"Active\" || row.status == \"Lapsed\"",
                 "do": [
@@ -295,7 +295,7 @@
                     }
                   },
                   {
-                    "notify": "Cancelled."
+                    "notify": "Marked as cancelled."
                   }
                 ]
               }
@@ -306,7 +306,8 @@
               "phone",
               {
                 "field": "member_number",
-                "label": "Member number"
+                "label": "Member number",
+                "hint": "Like M-0042"
               },
               "plan",
               "joined",
@@ -327,12 +328,6 @@
       ]
     },
     "formulas": {
-      "due_group": {
-        "params": [
-          "d"
-        ],
-        "formula": "=d == \"\" ? \"No date\" : daysBetween(d, today()) > 0 ? \"Overdue\" : daysBetween(today(), d) <= 7 ? \"This week\" : \"Later\""
-      },
       "due_words": {
         "params": [
           "d"
@@ -425,7 +420,7 @@
             }
           },
           {
-            "press": "Renewed",
+            "press": "Renew",
             "expect": {
               "saved": [
                 {
@@ -467,7 +462,7 @@
             }
           },
           {
-            "press": "Renewed",
+            "press": "Renew",
             "expect": {
               "saved": [
                 {

@@ -136,7 +136,6 @@
           {
             "type": "supporting",
             "label": "Wants a reply",
-            "narrow": "below",
             "content": [
               {
                 "type": "records",
@@ -246,7 +245,7 @@
             ],
             "actions": [
               {
-                "label": "Read",
+                "label": "Mark as read",
                 "icon": "done",
                 "showIf": "=status_of(row.status) == \"New\"",
                 "do": [
@@ -264,7 +263,7 @@
                 ]
               },
               {
-                "label": "Followed up",
+                "label": "Mark as followed up",
                 "icon": "check",
                 "showIf": "=row.status != \"Followed up\"",
                 "do": [
