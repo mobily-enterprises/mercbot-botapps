@@ -136,7 +136,7 @@
                 "type": "records",
                 "kind": "list",
                 "from": "members",
-                "where": "=status == \"Active\" && renews >= addDays(today(), -30) && renews <= addDays(today(), 30)",
+                "where": "=status == \"Active\" && renews != \"\" && renews <= addDays(today(), 30)",
                 "sort": "renews",
                 "label": "Renewing soon",
                 "icon": "clock",
@@ -151,7 +151,7 @@
                 },
                 "open": "member",
                 "add": false,
-                "empty": "Nobody renews in the next month."
+                "empty": "Nobody is due to renew in the next month."
               }
             ]
           }
@@ -357,7 +357,7 @@
           "renews",
           "plan"
         ],
-        "formula": "=plan == \"Monthly\" ? addMonths(renews == \"\" ? today() : renews, 1) : plan == \"Life\" ? renews : addMonths(renews == \"\" ? today() : renews, 12)"
+        "formula": "=plan == \"Life\" ? renews : addMonths(renews == \"\" || addMonths(renews, plan == \"Monthly\" ? 1 : 12) <= today() ? today() : renews, plan == \"Monthly\" ? 1 : 12)"
       }
     },
     "tests": [
@@ -383,7 +383,6 @@
                 "Hannah Ito",
                 "M-0042",
                 "Renews 12 Jun",
-                "Renewing soon",
                 "In 4 days"
               ]
             }
@@ -472,6 +471,322 @@
                     "renews": "2027-06-08"
                   }
                 }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Renewing a member lapsed over a year renews from today",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "members",
+            "values": {
+              "name": "Kim Park",
+              "plan": "Yearly",
+              "renews": "2025-03-01",
+              "status": "Lapsed"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Kim Park"
+            },
+            "expect": {
+              "screen": "member"
+            }
+          },
+          {
+            "press": "Renew",
+            "expect": {
+              "saved": [
+                {
+                  "table": "members",
+                  "action": "update",
+                  "values": {
+                    "status": "Active",
+                    "renews": "2027-06-08"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Renewing a monthly member a few days late keeps their renewal day",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "members",
+            "values": {
+              "name": "Diego Alves",
+              "plan": "Monthly",
+              "renews": "2026-05-29",
+              "status": "Active"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Diego Alves"
+            },
+            "expect": {
+              "screen": "member"
+            }
+          },
+          {
+            "press": "Renew",
+            "expect": {
+              "saved": [
+                {
+                  "table": "members",
+                  "action": "update",
+                  "values": {
+                    "renews": "2026-06-29"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Renewing a life member keeps their date",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "members",
+            "values": {
+              "name": "Rosa Lind",
+              "plan": "Life",
+              "renews": "2026-06-12",
+              "status": "Lapsed"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Rosa Lind"
+            },
+            "expect": {
+              "screen": "member"
+            }
+          },
+          {
+            "press": "Renew",
+            "expect": {
+              "saved": [
+                {
+                  "table": "members",
+                  "action": "update",
+                  "values": {
+                    "status": "Active"
+                  }
+                }
+              ],
+              "shows": [
+                "12 Jun 2026"
+              ],
+              "hides": [
+                "2027"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Renewing a monthly member lapsed two months renews from today",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "members",
+            "values": {
+              "name": "Diego Alves",
+              "plan": "Monthly",
+              "renews": "2026-04-01",
+              "status": "Lapsed"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Diego Alves"
+            },
+            "expect": {
+              "screen": "member"
+            }
+          },
+          {
+            "press": "Renew",
+            "expect": {
+              "saved": [
+                {
+                  "table": "members",
+                  "action": "update",
+                  "values": {
+                    "status": "Active",
+                    "renews": "2026-07-08"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Renewing a student member moves their date on a year",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "members",
+            "values": {
+              "name": "Kim Park",
+              "plan": "Student",
+              "renews": "2026-06-12",
+              "status": "Active"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Kim Park"
+            },
+            "expect": {
+              "screen": "member"
+            }
+          },
+          {
+            "press": "Renew",
+            "expect": {
+              "saved": [
+                {
+                  "table": "members",
+                  "action": "update",
+                  "values": {
+                    "renews": "2027-06-12"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Marking a member as lapsed",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "members",
+            "values": {
+              "name": "Hannah Ito",
+              "plan": "Yearly",
+              "renews": "2026-05-01",
+              "status": "Active"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Hannah Ito"
+            },
+            "expect": {
+              "screen": "member"
+            }
+          },
+          {
+            "press": "Mark as lapsed",
+            "expect": {
+              "saved": [
+                {
+                  "table": "members",
+                  "action": "update",
+                  "values": {
+                    "status": "Lapsed"
+                  }
+                }
+              ],
+              "notify": "Marked as lapsed."
+            }
+          }
+        ]
+      },
+      {
+        "name": "Marking a member as cancelled",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "members",
+            "values": {
+              "name": "Hannah Ito",
+              "plan": "Yearly",
+              "renews": "2026-05-01",
+              "status": "Lapsed"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "content/1/onOpen",
+            "row": {
+              "name": "Hannah Ito"
+            },
+            "expect": {
+              "screen": "member"
+            }
+          },
+          {
+            "press": "Mark as cancelled",
+            "expect": {
+              "saved": [
+                {
+                  "table": "members",
+                  "action": "update",
+                  "values": {
+                    "status": "Cancelled"
+                  }
+                }
+              ],
+              "notify": "Marked as cancelled."
+            }
+          }
+        ]
+      },
+      {
+        "name": "A member whose renewal is long past stays in Renewing soon",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "members",
+            "values": {
+              "name": "Omar Haddad",
+              "member_number": "M-0043",
+              "plan": "Monthly",
+              "renews": "2026-04-01",
+              "status": "Active"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Omar Haddad",
+                "68 days late"
               ]
             }
           }

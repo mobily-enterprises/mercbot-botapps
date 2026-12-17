@@ -571,7 +571,8 @@
         ],
         "steps": [
           {
-            "press": "content/0/tabs/0/content/1/onOpen",
+            "press": "(open an item)",
+            "list": "Open",
             "row": {
               "title": "Boiler swap"
             },
@@ -640,6 +641,329 @@
             }
           }
         ]
+      },
+      {
+        "name": "A job in progress is marked done, to invoice",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "work_orders",
+            "values": {
+              "title": "Fence repair",
+              "starts": "2026-06-08",
+              "finishes": "2026-06-09",
+              "crew": "Crew A",
+              "status": "In progress"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "(open an item)",
+            "list": "Open",
+            "row": {
+              "title": "Fence repair"
+            },
+            "expect": {
+              "screen": "job",
+              "shows": [
+                "In progress",
+                "Mark as done"
+              ],
+              "hides": [
+                "Mark as invoiced"
+              ]
+            }
+          },
+          {
+            "press": "Mark as done",
+            "expect": {
+              "saved": [
+                {
+                  "table": "work_orders",
+                  "action": "update",
+                  "values": {
+                    "status": "Done"
+                  }
+                }
+              ],
+              "notify": "Done: invoice it when you can.",
+              "shows": [
+                "Mark as invoiced"
+              ],
+              "hides": [
+                "Mark as done"
+              ]
+            }
+          },
+          {
+            "screen": "jobs",
+            "expect": {
+              "shows": [
+                "Done, to invoice",
+                "Fence repair",
+                "No price agreed yet"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Invoicing a done job takes it off Done, to invoice",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "work_orders",
+            "values": {
+              "title": "Fence repair",
+              "starts": "2026-06-01",
+              "finishes": "2026-06-03",
+              "crew": "Crew A",
+              "status": "Done",
+              "price": 25000
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "(open an item)",
+            "list": "Done, to invoice",
+            "row": {
+              "title": "Fence repair"
+            },
+            "expect": {
+              "screen": "job",
+              "shows": [
+                "Mark as invoiced"
+              ]
+            }
+          },
+          {
+            "press": "Mark as invoiced",
+            "expect": {
+              "saved": [
+                {
+                  "table": "work_orders",
+                  "action": "update",
+                  "values": {
+                    "status": "Invoiced"
+                  }
+                }
+              ],
+              "notify": "Marked as invoiced.",
+              "shows": [
+                "Invoiced"
+              ],
+              "hides": [
+                "Mark as invoiced"
+              ]
+            }
+          },
+          {
+            "screen": "jobs",
+            "expect": {
+              "shows": [
+                "Nothing to invoice."
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "An open job past its finish is running late",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "work_orders",
+            "values": {
+              "title": "Fence repair",
+              "starts": "2026-06-03",
+              "finishes": "2026-06-05",
+              "crew": "Crew A",
+              "status": "In progress"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "expect": {
+              "shows": [
+                "Running late",
+                "Fence repair"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A part added on a job's page is saved on that job",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "work_orders",
+            "values": {
+              "title": "Boiler swap",
+              "starts": "2026-06-11",
+              "finishes": "2026-06-11",
+              "crew": "Crew A",
+              "status": "In progress"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "(open an item)",
+            "list": "Open",
+            "row": {
+              "title": "Boiler swap"
+            },
+            "expect": {
+              "screen": "job"
+            }
+          },
+          {
+            "press": "Add line",
+            "list": "Parts used"
+          },
+          {
+            "press": "Add",
+            "list": "Parts used",
+            "values": {
+              "part": "Hinge",
+              "quantity": 2,
+              "cost": 450
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "work_parts",
+                  "action": "create",
+                  "values": {
+                    "work_order": "Boiler swap",
+                    "part": "Hinge",
+                    "quantity": 2,
+                    "cost": 450
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A part's line on a job's page is changed from its Edit",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "work_orders",
+            "values": {
+              "title": "Boiler swap",
+              "starts": "2026-06-11",
+              "finishes": "2026-06-11",
+              "crew": "Crew A",
+              "status": "In progress"
+            }
+          },
+          {
+            "table": "work_parts",
+            "values": {
+              "work_order": "Boiler swap",
+              "part": "Hinge",
+              "quantity": 1,
+              "cost": 450
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "(open an item)",
+            "list": "Open",
+            "row": {
+              "title": "Boiler swap"
+            },
+            "expect": {
+              "screen": "job"
+            }
+          },
+          {
+            "press": "Edit",
+            "list": "Parts used",
+            "row": {
+              "part": "Hinge"
+            }
+          },
+          {
+            "press": "Save",
+            "list": "Parts used",
+            "values": {
+              "quantity": 3
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "work_parts",
+                  "action": "update",
+                  "values": {
+                    "quantity": 3
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "A part's line on a job's page is removed from its Remove, saying so",
+        "today": "2026-06-08",
+        "given": [
+          {
+            "table": "work_orders",
+            "values": {
+              "title": "Boiler swap",
+              "starts": "2026-06-11",
+              "finishes": "2026-06-11",
+              "crew": "Crew A",
+              "status": "In progress"
+            }
+          },
+          {
+            "table": "work_parts",
+            "values": {
+              "work_order": "Boiler swap",
+              "part": "Hinge",
+              "quantity": 1,
+              "cost": 450
+            }
+          }
+        ],
+        "steps": [
+          {
+            "press": "(open an item)",
+            "list": "Open",
+            "row": {
+              "title": "Boiler swap"
+            },
+            "expect": {
+              "screen": "job"
+            }
+          },
+          {
+            "press": "Remove",
+            "list": "Parts used",
+            "row": {
+              "part": "Hinge"
+            },
+            "expect": {
+              "saved": [
+                {
+                  "table": "work_parts",
+                  "action": "markObsolete"
+                }
+              ],
+              "notify": "Line removed."
+            }
+          }
+        ]
       }
     ]
   },
@@ -704,7 +1028,7 @@
     {
       "key": "work_parts_line_cost",
       "kind": "rule",
-      "summary": "Keeps each line's line_cost as its quantity times its price",
+      "summary": "Keeps each line's line_cost as its quantity times its price; a part with no quantity is one",
       "settings": {
         "table": "work_parts",
         "on": [
@@ -712,7 +1036,7 @@
           "update"
         ]
       },
-      "code": "function main(input) {\n  const line = input.record || {};\n  return { set: { line_cost: Math.round(Number(line.quantity || 0) * Number(line.cost || 0)) } };\n}",
+      "code": "// A part's line cost is its quantity times its cost each. A part listed with no quantity is one of it, as \"Cost each\"\n// says, so it costs its price once rather than nothing.\nfunction main(input) {\n  const line = input.record || {};\n  const quantity = line.quantity === null || line.quantity === undefined || line.quantity === \"\" ? 1 : Number(line.quantity);\n  return { set: { line_cost: Math.round(quantity * Number(line.cost || 0)) } };\n}",
       "tests": [
         {
           "name": "two at 15.00",
@@ -742,6 +1066,61 @@
               "line_cost": 0
             }
           }
+        },
+        {
+          "name": "no quantity is one",
+          "input": {
+            "action": "create",
+            "record": {
+              "cost": 1500
+            }
+          },
+          "expect": {
+            "set": {
+              "line_cost": 1500
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "dates_in_order",
+      "kind": "rule",
+      "summary": "Keeps each job finishing on the day it starts or after it.",
+      "settings": {
+        "table": "work_orders",
+        "on": [
+          "create",
+          "update"
+        ]
+      },
+      "code": "// A job finishes on the day it starts or after it, however it's saved (a form, the Data tab, a bot): one finishing\n// before it started would show as running late before it began, its dates backwards on the calendar.\nfunction main(input) {\n  const job = input.record || {};\n  if (job.starts && job.finishes && String(job.finishes) < String(job.starts)) {\n    return { refuse: \"A job finishes on the day it starts or after it: check its start and finish dates.\" };\n  }\n  return {};\n}\n",
+      "tests": [
+        {
+          "name": "a job finishing before it starts is refused",
+          "input": {
+            "action": "update",
+            "record": {
+              "title": "Fence",
+              "starts": "2026-06-18",
+              "finishes": "2026-06-10"
+            }
+          },
+          "expect": {
+            "refuse": "A job finishes on the day it starts or after it: check its start and finish dates."
+          }
+        },
+        {
+          "name": "a one-day job is kept",
+          "input": {
+            "action": "create",
+            "record": {
+              "title": "Gutters",
+              "starts": "2026-06-18",
+              "finishes": "2026-06-18"
+            }
+          },
+          "expect": {}
         }
       ]
     }
